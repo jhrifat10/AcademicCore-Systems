@@ -1,0 +1,672 @@
+/**
+ * =========================================================================
+ * EduCore Lite — School Management System
+ * app.js — ALL JavaScript for the entire project lives in this ONE file
+ * (per project rule: no extra JS files).
+ *
+ * Every function below checks that its target element exists before
+ * running, so this single file can be safely included on every page —
+ * only the code relevant to the current page actually executes.
+ *
+ * Sections:
+ *   1. Theme (dark/light) toggle — persisted in localStorage
+ *   2. Sidebar navigation config + injection (single source of truth)
+ *   3. Topbar injection
+ *   4. Sidebar/topbar interaction (collapse, mobile drawer, theme switch)
+ *   5. Page loader
+ *   6. Toast + Confirm dialog helpers (SweetAlert2 wrappers)
+ *   7. Login form validation
+ *   8. Dashboard: animated counters, Chart.js charts, FullCalendar
+ *   9. Students CRUD (DataTables)
+ *   10. Teachers CRUD (DataTables)
+ *   11. Attendance marking page
+ *   12. Settings page (tabs + profile form)
+ * =========================================================================
+ */
+
+/* ------------------------------------------------------------------- *
+ * 1. THEME TOGGLE
+ * ------------------------------------------------------------------- */
+(function initTheme() {
+  const saved = localStorage.getItem('sms_theme') || 'light';
+  document.documentElement.setAttribute('data-theme', saved);
+})();
+
+function toggleTheme(isDark) {
+  const value = isDark ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', value);
+  localStorage.setItem('sms_theme', value);
+}
+
+/* ------------------------------------------------------------------- *
+ * 2. SIDEBAR NAV CONFIG
+ *    Single array drives the sidebar on every internal page — add a
+ *    page here once and it shows up everywhere with active-state
+ *    highlighting handled automatically.
+ * ------------------------------------------------------------------- */
+const NAV_ITEMS = [
+  { href: 'dashboard.html', icon: 'fa-grid-2', label: 'Dashboard' },
+  { href: 'students.html', icon: 'fa-user-graduate', label: 'Students' },
+  { href: 'teachers.html', icon: 'fa-chalkboard-user', label: 'Teachers' },
+  { href: 'attendance.html', icon: 'fa-clipboard-check', label: 'Attendance' },
+  { href: 'settings.html', icon: 'fa-gear', label: 'Settings' },
+];
+
+function currentPageName() {
+  const path = window.location.pathname.split('/').pop();
+  return path === '' ? 'dashboard.html' : path;
+}
+
+function buildSidebar() {
+  const mount = document.getElementById('sidebarMount');
+  if (!mount) return;
+  const active = currentPageName();
+
+  const links = NAV_ITEMS.map((item) => `
+    <a href="${item.href}" class="nav-link${item.href === active ? ' active' : ''}">
+      <i class="fa-solid ${item.icon}"></i>
+      <span>${item.label}</span>
+    </a>`).join('');
+
+  mount.innerHTML = `
+    <aside class="app-sidebar">
+      <div class="side-brand">
+        <div class="brand-icon"><i class="fa-solid fa-graduation-cap text-white"></i></div>
+        <div>
+          <div class="brand-text">EduCore</div>
+          <div class="brand-sub">School Management</div>
+        </div>
+      </div>
+      <nav class="side-nav">${links}</nav>
+      <div class="p-3 border-top" style="border-color:rgba(255,255,255,0.08) !important;">
+        <a href="login.html" class="nav-link">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span>Log Out</span>
+        </a>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>`;
+}
+
+/* ------------------------------------------------------------------- *
+ * 3. TOPBAR
+ * ------------------------------------------------------------------- */
+function buildTopbar() {
+  const mount = document.getElementById('topbarMount');
+  if (!mount) return;
+
+  mount.innerHTML = `
+    <header class="app-topbar">
+      <button class="topbar-btn d-lg-none" id="openSidebarBtn" aria-label="Open menu">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+      <div class="search-box d-none d-md-block">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="search" class="form-control" placeholder="Search…">
+      </div>
+      <div class="ms-auto d-flex align-items-center gap-2">
+        <label class="theme-switch" title="Toggle dark mode">
+          <input type="checkbox" id="themeCheckbox" class="d-none">
+          <span class="knob"><i class="fa-solid fa-sun"></i></span>
+        </label>
+        <button class="topbar-btn" title="Notifications"><i class="fa-regular fa-bell"></i><span class="dot"></span></button>
+        <div class="dropdown">
+          <div class="user-box" data-bs-toggle="dropdown">
+            <img src="https://i.pravatar.cc/72?img=47" alt="Admin">
+            <div class="d-none d-md-block">
+              <div class="u-name">Aisha Rahman</div>
+              <div class="u-role">Administrator</div>
+            </div>
+          </div>
+          <ul class="dropdown-menu dropdown-menu-end shadow border-0 mt-2">
+            <li><a class="dropdown-item" href="settings.html"><i class="fa-solid fa-user me-2"></i>My Profile</a></li>
+            <li><a class="dropdown-item" href="settings.html"><i class="fa-solid fa-gear me-2"></i>Settings</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item text-danger" href="login.html"><i class="fa-solid fa-right-from-bracket me-2"></i>Log Out</a></li>
+          </ul>
+        </div>
+      </div>
+    </header>`;
+}
+
+/* ------------------------------------------------------------------- *
+ * 4. SHELL INTERACTIONS (mobile drawer + theme checkbox)
+ * ------------------------------------------------------------------- */
+function initShellInteractions() {
+  const shell = document.querySelector('.app-shell');
+  if (!shell) return;
+
+  const openBtn = document.getElementById('openSidebarBtn');
+  const overlay = document.getElementById('sidebarOverlay');
+  const themeCheckbox = document.getElementById('themeCheckbox');
+
+  themeCheckbox.checked = document.documentElement.getAttribute('data-theme') === 'dark';
+
+  openBtn?.addEventListener('click', () => shell.classList.add('sidebar-open'));
+  overlay?.addEventListener('click', () => shell.classList.remove('sidebar-open'));
+  document.querySelectorAll('.side-nav .nav-link').forEach((l) =>
+    l.addEventListener('click', () => shell.classList.remove('sidebar-open'))
+  );
+  themeCheckbox?.addEventListener('change', (e) => toggleTheme(e.target.checked));
+}
+
+/* ------------------------------------------------------------------- *
+ * 5. PAGE LOADER
+ * ------------------------------------------------------------------- */
+function initPageLoader() {
+  const loader = document.getElementById('pageLoader');
+  if (!loader) return;
+  window.addEventListener('load', () => setTimeout(() => loader.classList.add('hide'), 300));
+}
+
+/* ------------------------------------------------------------------- *
+ * 6. TOAST + CONFIRM HELPERS (SweetAlert2)
+ * ------------------------------------------------------------------- */
+function showToast(icon, title) {
+  if (typeof Swal === 'undefined') { alert(title); return; }
+  Swal.mixin({
+    toast: true,
+    position: 'top-end',
+    showConfirmButton: false,
+    timer: 3000,
+    timerProgressBar: true,
+  }).fire({ icon, title });
+}
+
+async function confirmDelete(name = 'this record') {
+  if (typeof Swal === 'undefined') return confirm(`Delete ${name}?`);
+  const result = await Swal.fire({
+    title: 'Delete record?',
+    text: `This will permanently remove ${name}. This cannot be undone.`,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Delete',
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: '#ef5d60',
+    reverseButtons: true,
+  });
+  return result.isConfirmed;
+}
+
+/* ------------------------------------------------------------------- *
+ * 7. LOGIN FORM VALIDATION
+ * ------------------------------------------------------------------- */
+function initLoginForm() {
+  const form = document.getElementById('loginForm');
+  if (!form) return;
+
+  // Password show/hide toggle
+  document.querySelectorAll('.pw-toggle').forEach((icon) => {
+    icon.addEventListener('click', () => {
+      const input = document.querySelector(icon.dataset.target);
+      input.type = input.type === 'password' ? 'text' : 'password';
+      icon.classList.toggle('fa-eye');
+      icon.classList.toggle('fa-eye-slash');
+    });
+  });
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = document.getElementById('loginEmail');
+    const password = document.getElementById('loginPassword');
+    let valid = true;
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
+      email.classList.add('is-invalid-field');
+      valid = false;
+    } else {
+      email.classList.remove('is-invalid-field');
+    }
+
+    if (password.value.trim().length < 6) {
+      password.classList.add('is-invalid-field');
+      valid = false;
+    } else {
+      password.classList.remove('is-invalid-field');
+    }
+
+    if (!valid) {
+      showToast('error', 'Please check your email and password');
+      return;
+    }
+
+    const btn = form.querySelector('button[type="submit"]');
+    const original = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="btn-mini-spinner"></span> Signing in…';
+
+    setTimeout(() => { window.location.href = 'dashboard.html'; }, 700);
+  });
+}
+
+/* ------------------------------------------------------------------- *
+ * 8. DASHBOARD: counters, charts, calendar
+ * ------------------------------------------------------------------- */
+function animateStatCounters() {
+  document.querySelectorAll('.stat-value[data-count]').forEach((el) => {
+    const target = parseInt(el.dataset.count, 10) || 0;
+    const start = performance.now();
+    const duration = 1000;
+    function tick(now) {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      el.textContent = Math.floor(eased * target).toLocaleString();
+      if (progress < 1) requestAnimationFrame(tick);
+      else el.textContent = target.toLocaleString();
+    }
+    requestAnimationFrame(tick);
+  });
+}
+
+function buildIncomeExpenseChart() {
+  const ctx = document.getElementById('financeChart');
+  if (!ctx || typeof Chart === 'undefined') return;
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul'],
+      datasets: [
+        { label: 'Income', data: [142000, 151000, 149500, 167000, 172400, 186420], backgroundColor: 'rgba(14,165,164,0.75)', borderRadius: 8, maxBarThickness: 26 },
+        { label: 'Expenses', data: [88000, 91200, 87500, 90100, 92300, 94110], backgroundColor: 'rgba(61,82,179,0.55)', borderRadius: 8, maxBarThickness: 26 },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top', align: 'end' } },
+      scales: { y: { ticks: { callback: (v) => '$' + v / 1000 + 'k' } } },
+    },
+  });
+}
+
+function buildPerformanceChart() {
+  const ctx = document.getElementById('performanceChart');
+  if (!ctx || typeof Chart === 'undefined') return;
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: ['Term 1', 'Term 2', 'Term 3', 'Term 4', 'Term 5'],
+      datasets: [{
+        label: 'Average Score',
+        data: [68, 71, 75, 74, 80],
+        borderColor: '#0ea5a4',
+        backgroundColor: 'rgba(14,165,164,0.15)',
+        tension: 0.4,
+        fill: true,
+        pointBackgroundColor: '#0ea5a4',
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { min: 50, max: 100 } },
+    },
+  });
+}
+
+function buildAttendanceDonut() {
+  const ctx = document.getElementById('attendanceDonut');
+  if (!ctx || typeof Chart === 'undefined') return;
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: { labels: ['Present', 'Late', 'Absent'], datasets: [{ data: [92, 5, 3], backgroundColor: ['#0ea5a4', '#f5a623', '#ef5d60'], borderWidth: 0 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '72%', plugins: { legend: { display: false } } },
+  });
+}
+
+function buildMiniCalendar() {
+  const el = document.getElementById('miniCalendar');
+  if (!el || typeof FullCalendar === 'undefined') return;
+  new FullCalendar.Calendar(el, {
+    initialView: 'dayGridMonth',
+    headerToolbar: { left: 'prev,next', center: 'title', right: '' },
+    height: 360,
+    events: [
+      { title: 'Mid-Term Exams', start: '2026-07-22', color: '#f5a623' },
+      { title: 'Parent Meet', start: '2026-07-18', color: '#3d52b3' },
+      { title: 'Sports Day', start: '2026-08-03', color: '#0ea5a4' },
+    ],
+  }).render();
+}
+
+/* ------------------------------------------------------------------- *
+ * 9. STUDENTS CRUD
+ * ------------------------------------------------------------------- */
+let studentsData = [
+  { id: 1, name: 'Amara Okafor', roll: 'STU-2481', cls: 'Grade 9-B', guardian: 'Chidi Okafor', contact: '+880 171-2345678', status: 'Active', img: 12 },
+  { id: 2, name: 'Liam Chen', roll: 'STU-2482', cls: 'Grade 8-A', guardian: 'Wei Chen', contact: '+880 171-9988776', status: 'Active', img: 15 },
+  { id: 3, name: 'Priya Nair', roll: 'STU-2483', cls: 'Grade 10-A', guardian: 'Suresh Nair', contact: '+880 172-4433221', status: 'On Leave', img: 25 },
+  { id: 4, name: 'Yusuf Rahman', roll: 'STU-2484', cls: 'Grade 11-C', guardian: 'Farid Rahman', contact: '+880 173-5566778', status: 'Active', img: 33 },
+  { id: 5, name: 'Emma Johansson', roll: 'STU-2485', cls: 'Grade 9-B', guardian: 'Lars Johansson', contact: '+880 174-1122334', status: 'Inactive', img: 41 },
+  { id: 6, name: 'Kwame Mensah', roll: 'STU-2486', cls: 'Grade 8-A', guardian: 'Ama Mensah', contact: '+880 175-8899001', status: 'Active', img: 18 },
+];
+let nextStudentId = studentsData.length + 1;
+
+function statusBadge(status) {
+  const map = { Active: 'badge-active', 'On Leave': 'badge-leave', Inactive: 'badge-inactive' };
+  return `<span class="badge-status ${map[status] || 'badge-active'}">${status}</span>`;
+}
+
+let studentsTable;
+
+function initStudentsPage() {
+  const tableEl = document.getElementById('studentsTable');
+  if (!tableEl || typeof $ === 'undefined') return;
+
+  function rowArray(s) {
+    return [
+      `<div class="d-flex align-items-center gap-2">
+        <img src="https://i.pravatar.cc/60?img=${s.img}" class="table-avatar" alt="${s.name}">
+        <div><div class="fw-semibold">${s.name}</div><div class="small text-mute">${s.roll}</div></div>
+      </div>`,
+      s.cls, s.guardian, s.contact, statusBadge(s.status),
+      `<div class="d-flex justify-content-end gap-1 no-print">
+        <button class="btn btn-icon btn-outline-brand btn-sm btn-edit-student" data-id="${s.id}"><i class="fa-solid fa-pen"></i></button>
+        <button class="btn btn-icon btn-outline-brand btn-sm text-danger btn-delete-student" data-id="${s.id}"><i class="fa-solid fa-trash"></i></button>
+      </div>`,
+    ];
+  }
+
+  studentsTable = $(tableEl).DataTable({
+    data: studentsData,
+    columns: [{ data: null }, { data: null }, { data: null }, { data: null }, { data: null }, { data: null, orderable: false }],
+    columnDefs: [{ targets: '_all', render: (d, t, row, meta) => rowArray(row)[meta.col] }],
+    pageLength: 6,
+    lengthMenu: [6, 10, 25],
+    order: [[0, 'asc']],
+    language: { search: '', searchPlaceholder: 'Search students…' },
+    dom: `<'d-flex flex-wrap justify-content-between align-items-center mb-3'f>rt<'d-flex flex-wrap justify-content-between align-items-center mt-3'ip>`,
+  });
+
+  function refreshStudentsTable() {
+    studentsTable.clear();
+    studentsTable.rows.add(studentsData);
+    studentsTable.draw();
+  }
+
+  function openAddStudentModal() {
+    document.getElementById('studentModalLabel').textContent = 'Add Student';
+    document.getElementById('studentForm').reset();
+    document.getElementById('studentIdField').value = '';
+  }
+
+  function openEditStudentModal(id) {
+    const s = studentsData.find((x) => x.id === id);
+    if (!s) return;
+    document.getElementById('studentModalLabel').textContent = 'Edit Student';
+    document.getElementById('studentIdField').value = s.id;
+    document.getElementById('stuNameField').value = s.name;
+    document.getElementById('stuRollField').value = s.roll;
+    document.getElementById('stuClassField').value = s.cls;
+    document.getElementById('stuGuardianField').value = s.guardian;
+    document.getElementById('stuContactField').value = s.contact;
+    document.getElementById('stuStatusField').value = s.status;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('studentModal')).show();
+  }
+
+  function saveStudent() {
+    const name = document.getElementById('stuNameField').value.trim();
+    const roll = document.getElementById('stuRollField').value.trim();
+    const cls = document.getElementById('stuClassField').value;
+    const guardian = document.getElementById('stuGuardianField').value.trim();
+    const contact = document.getElementById('stuContactField').value.trim();
+    const status = document.getElementById('stuStatusField').value;
+
+    if (!name || !roll || !cls || !guardian || !contact) {
+      showToast('error', 'Please fill in all required fields');
+      return;
+    }
+
+    const id = document.getElementById('studentIdField').value;
+    if (id) {
+      const idx = studentsData.findIndex((x) => x.id === Number(id));
+      if (idx > -1) studentsData[idx] = { ...studentsData[idx], name, roll, cls, guardian, contact, status };
+      showToast('success', 'Student updated successfully');
+    } else {
+      studentsData.unshift({ id: nextStudentId++, name, roll, cls, guardian, contact, status, img: (nextStudentId % 60) + 1 });
+      showToast('success', 'Student added successfully');
+    }
+    refreshStudentsTable();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('studentModal')).hide();
+  }
+
+  async function deleteStudent(id) {
+    const s = studentsData.find((x) => x.id === id);
+    if (!s) return;
+    const ok = await confirmDelete(`"${s.name}"`);
+    if (!ok) return;
+    studentsData = studentsData.filter((x) => x.id !== id);
+    refreshStudentsTable();
+    showToast('success', 'Student deleted');
+  }
+
+  document.getElementById('addStudentBtn')?.addEventListener('click', openAddStudentModal);
+  document.getElementById('saveStudentBtn')?.addEventListener('click', saveStudent);
+  document.getElementById('printStudentsBtn')?.addEventListener('click', () => window.print());
+  document.getElementById('exportExcelBtn')?.addEventListener('click', () => exportTableToExcel(studentsData, ['name', 'roll', 'cls', 'guardian', 'contact', 'status'], 'students'));
+  document.getElementById('exportPdfBtn')?.addEventListener('click', () => exportTableToPdf(studentsData, ['name', 'roll', 'cls', 'guardian', 'contact', 'status'], 'Student List', 'students'));
+
+  $(tableEl).on('click', '.btn-edit-student', function () { openEditStudentModal(Number($(this).data('id'))); });
+  $(tableEl).on('click', '.btn-delete-student', function () { deleteStudent(Number($(this).data('id'))); });
+
+  // Class/status filters
+  $.fn.dataTable.ext.search.push((settings, data, index) => {
+    if (settings.nTable.id !== 'studentsTable') return true;
+    const row = studentsTable.row(index).data();
+    if (!row) return true;
+    const clsFilter = document.getElementById('filterClassSelect')?.value;
+    const statusFilter = document.getElementById('filterStatusSelect')?.value;
+    if (clsFilter && row.cls !== clsFilter) return false;
+    if (statusFilter && row.status !== statusFilter) return false;
+    return true;
+  });
+  document.getElementById('filterClassSelect')?.addEventListener('change', () => studentsTable.draw());
+  document.getElementById('filterStatusSelect')?.addEventListener('change', () => studentsTable.draw());
+}
+
+/* ------------------------------------------------------------------- *
+ * 10. TEACHERS CRUD (same pattern as Students)
+ * ------------------------------------------------------------------- */
+let teachersData = [
+  { id: 1, name: 'Mr. Kojo Owusu', subject: 'Mathematics', cls: 'Grade 10-B', contact: '+880 181-1122334', status: 'Active', img: 22 },
+  { id: 2, name: 'Ms. Hana Suzuki', subject: 'Science', cls: 'Grade 9-A', contact: '+880 182-2233445', status: 'Active', img: 5 },
+  { id: 3, name: 'Mr. Carlos Silva', subject: 'English', cls: 'Grade 11-C', contact: '+880 183-3344556', status: 'On Leave', img: 33 },
+  { id: 4, name: 'Mrs. Fatima Noor', subject: 'History', cls: 'Grade 8-A', contact: '+880 184-4455667', status: 'Active', img: 48 },
+];
+let nextTeacherId = teachersData.length + 1;
+let teachersTable;
+
+function initTeachersPage() {
+  const tableEl = document.getElementById('teachersTable');
+  if (!tableEl || typeof $ === 'undefined') return;
+
+  function rowArray(t) {
+    return [
+      `<div class="d-flex align-items-center gap-2">
+        <img src="https://i.pravatar.cc/60?img=${t.img}" class="table-avatar" alt="${t.name}">
+        <div><div class="fw-semibold">${t.name}</div><div class="small text-mute">${t.subject}</div></div>
+      </div>`,
+      t.cls, t.contact, statusBadge(t.status),
+      `<div class="d-flex justify-content-end gap-1 no-print">
+        <button class="btn btn-icon btn-outline-brand btn-sm btn-edit-teacher" data-id="${t.id}"><i class="fa-solid fa-pen"></i></button>
+        <button class="btn btn-icon btn-outline-brand btn-sm text-danger btn-delete-teacher" data-id="${t.id}"><i class="fa-solid fa-trash"></i></button>
+      </div>`,
+    ];
+  }
+
+  teachersTable = $(tableEl).DataTable({
+    data: teachersData,
+    columns: [{ data: null }, { data: null }, { data: null }, { data: null }, { data: null, orderable: false }],
+    columnDefs: [{ targets: '_all', render: (d, t, row, meta) => rowArray(row)[meta.col] }],
+    pageLength: 6,
+    language: { search: '', searchPlaceholder: 'Search teachers…' },
+    dom: `<'d-flex flex-wrap justify-content-between align-items-center mb-3'f>rt<'d-flex flex-wrap justify-content-between align-items-center mt-3'ip>`,
+  });
+
+  function refreshTeachersTable() { teachersTable.clear(); teachersTable.rows.add(teachersData); teachersTable.draw(); }
+
+  function openAddTeacherModal() {
+    document.getElementById('teacherModalLabel').textContent = 'Add Teacher';
+    document.getElementById('teacherForm').reset();
+    document.getElementById('teacherIdField').value = '';
+  }
+
+  function openEditTeacherModal(id) {
+    const t = teachersData.find((x) => x.id === id);
+    if (!t) return;
+    document.getElementById('teacherModalLabel').textContent = 'Edit Teacher';
+    document.getElementById('teacherIdField').value = t.id;
+    document.getElementById('teachNameField').value = t.name;
+    document.getElementById('teachSubjectField').value = t.subject;
+    document.getElementById('teachClassField').value = t.cls;
+    document.getElementById('teachContactField').value = t.contact;
+    document.getElementById('teachStatusField').value = t.status;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('teacherModal')).show();
+  }
+
+  function saveTeacher() {
+    const name = document.getElementById('teachNameField').value.trim();
+    const subject = document.getElementById('teachSubjectField').value.trim();
+    const cls = document.getElementById('teachClassField').value.trim();
+    const contact = document.getElementById('teachContactField').value.trim();
+    const status = document.getElementById('teachStatusField').value;
+
+    if (!name || !subject || !cls || !contact) {
+      showToast('error', 'Please fill in all required fields');
+      return;
+    }
+
+    const id = document.getElementById('teacherIdField').value;
+    if (id) {
+      const idx = teachersData.findIndex((x) => x.id === Number(id));
+      if (idx > -1) teachersData[idx] = { ...teachersData[idx], name, subject, cls, contact, status };
+      showToast('success', 'Teacher updated successfully');
+    } else {
+      teachersData.unshift({ id: nextTeacherId++, name, subject, cls, contact, status, img: (nextTeacherId % 60) + 1 });
+      showToast('success', 'Teacher added successfully');
+    }
+    refreshTeachersTable();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('teacherModal')).hide();
+  }
+
+  async function deleteTeacher(id) {
+    const t = teachersData.find((x) => x.id === id);
+    if (!t) return;
+    const ok = await confirmDelete(`"${t.name}"`);
+    if (!ok) return;
+    teachersData = teachersData.filter((x) => x.id !== id);
+    refreshTeachersTable();
+    showToast('success', 'Teacher deleted');
+  }
+
+  document.getElementById('addTeacherBtn')?.addEventListener('click', openAddTeacherModal);
+  document.getElementById('saveTeacherBtn')?.addEventListener('click', saveTeacher);
+  document.getElementById('printTeachersBtn')?.addEventListener('click', () => window.print());
+  document.getElementById('exportTeachersExcelBtn')?.addEventListener('click', () => exportTableToExcel(teachersData, ['name', 'subject', 'cls', 'contact', 'status'], 'teachers'));
+  document.getElementById('exportTeachersPdfBtn')?.addEventListener('click', () => exportTableToPdf(teachersData, ['name', 'subject', 'cls', 'contact', 'status'], 'Teacher List', 'teachers'));
+
+  $(tableEl).on('click', '.btn-edit-teacher', function () { openEditTeacherModal(Number($(this).data('id'))); });
+  $(tableEl).on('click', '.btn-delete-teacher', function () { deleteTeacher(Number($(this).data('id'))); });
+}
+
+/* ------------------------------------------------------------------- *
+ * 11. ATTENDANCE PAGE
+ * ------------------------------------------------------------------- */
+function initAttendancePage() {
+  const list = document.getElementById('attendanceList');
+  if (!list) return;
+
+  list.querySelectorAll('.att-choice .btn').forEach((btn) => {
+    btn.addEventListener('click', function () {
+      this.parentElement.querySelectorAll('.btn').forEach((b) => {
+        b.classList.remove('btn-teal', 'btn-brand', 'btn-outline-brand');
+        b.classList.add('btn-outline-brand');
+      });
+      if (this.dataset.status === 'present') { this.classList.remove('btn-outline-brand'); this.classList.add('btn-teal'); }
+      if (this.dataset.status === 'absent') { this.classList.remove('btn-outline-brand'); this.classList.add('btn-brand'); }
+    });
+  });
+
+  document.getElementById('saveAttendanceBtn')?.addEventListener('click', () => {
+    showToast('success', 'Attendance saved for ' + (document.getElementById('attClassSelect')?.value || 'class'));
+  });
+}
+
+/* ------------------------------------------------------------------- *
+ * 12. SETTINGS PAGE
+ * ------------------------------------------------------------------- */
+function initSettingsPage() {
+  const tabs = document.querySelectorAll('.settings-tab-link');
+  if (!tabs.length) return;
+
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', (e) => {
+      e.preventDefault();
+      tabs.forEach((t) => t.classList.remove('active'));
+      tab.classList.add('active');
+      document.querySelectorAll('.settings-pane').forEach((p) => p.classList.add('d-none'));
+      document.getElementById(tab.dataset.pane)?.classList.remove('d-none');
+    });
+  });
+
+  document.getElementById('saveProfileBtn')?.addEventListener('click', () => showToast('success', 'Profile updated successfully'));
+  document.getElementById('savePasswordBtn')?.addEventListener('click', () => showToast('success', 'Password changed successfully'));
+  document.getElementById('saveNotifBtn')?.addEventListener('click', () => showToast('success', 'Notification preferences saved'));
+}
+
+/* ------------------------------------------------------------------- *
+ * EXPORT HELPERS (Excel / PDF) — shared by Students & Teachers pages
+ * ------------------------------------------------------------------- */
+function exportTableToExcel(dataArr, fields, filenamePrefix) {
+  if (typeof XLSX === 'undefined') { showToast('error', 'Excel library not loaded'); return; }
+  const rows = dataArr.map((item) => {
+    const row = {};
+    fields.forEach((f) => (row[f] = item[f]));
+    return row;
+  });
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+  XLSX.writeFile(wb, `${filenamePrefix}-${Date.now()}.xlsx`);
+  showToast('success', 'Excel file exported');
+}
+
+function exportTableToPdf(dataArr, fields, title, filenamePrefix) {
+  if (typeof window.jspdf === 'undefined') { showToast('error', 'PDF library not loaded'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFontSize(14);
+  doc.text(title, 14, 16);
+  doc.autoTable({
+    startY: 22,
+    head: [fields.map((f) => f.charAt(0).toUpperCase() + f.slice(1))],
+    body: dataArr.map((item) => fields.map((f) => item[f])),
+    styles: { fontSize: 9 },
+    headStyles: { fillColor: [31, 44, 107] },
+  });
+  doc.save(`${filenamePrefix}-${Date.now()}.pdf`);
+  showToast('success', 'PDF exported');
+}
+
+/* ------------------------------------------------------------------- *
+ * BOOTSTRAP: run everything once the DOM is ready
+ * ------------------------------------------------------------------- */
+document.addEventListener('DOMContentLoaded', () => {
+  buildSidebar();
+  buildTopbar();
+  initShellInteractions();
+  initPageLoader();
+  if (typeof AOS !== 'undefined') AOS.init({ duration: 600, once: true, offset: 30 });
+
+  initLoginForm();
+
+  animateStatCounters();
+  buildIncomeExpenseChart();
+  buildPerformanceChart();
+  buildAttendanceDonut();
+  buildMiniCalendar();
+
+  initStudentsPage();
+  initTeachersPage();
+  initAttendancePage();
+  initSettingsPage();
+});

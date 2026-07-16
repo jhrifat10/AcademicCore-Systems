@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attendance · EduCore Lite</title>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/aos/2.3.1/aos.css">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<div class="page-loader" id="pageLoader">
+  <div class="spin-ring"></div>
+  <div class="fw-bold" style="font-family:var(--font-heading)">EduCore</div>
+</div>
+
+<div class="app-shell">
+  <div id="sidebarMount"></div>
+
+  <div class="main-area">
+    <div id="topbarMount"></div>
+
+    <div class="content-area">
+      <div class="breadcrumb-line"><a href="dashboard.html">Home</a> / Attendance</div>
+
+      <div class="page-top-row">
+        <div>
+          <h4 class="mb-1">Attendance</h4>
+          <p class="text-soft mb-0">Mark daily attendance for a class</p>
+        </div>
+        <div class="d-flex gap-2 page-actions">
+          <select class="form-select" id="attClassSelect" style="min-width:160px">
+            <option>Grade 8-A</option>
+            <option>Grade 9-B</option>
+            <option>Grade 10-A</option>
+            <option>Grade 11-C</option>
+          </select>
+          <input type="date" class="form-control" style="max-width:160px" value="2026-07-16">
+        </div>
+      </div>
+
+      <div class="glass-card" data-aos="fade-up">
+        <div class="card-head">
+          <h6>Student List</h6>
+          <span class="badge-status badge-active">6 students</span>
+        </div>
+        <div class="card-body-pad">
+          <div id="attendanceList">
+            <div class="attendance-row">
+              <img src="https://i.pravatar.cc/60?img=12" alt="Amara Okafor">
+              <div><div class="fw-semibold">Amara Okafor</div><div class="small text-mute">STU-2481</div></div>
+              <div class="att-choice">
+                <button class="btn btn-teal" data-status="present">Present</button>
+                <button class="btn btn-outline-brand" data-status="late">Late</button>
+                <button class="btn btn-outline-brand" data-status="absent">Absent</button>
+              </div>
+            </div>
+            <div class="attendance-row">
+              <img src="https://i.pravatar.cc/60?img=15" alt="Liam Chen">
+              <div><div class="fw-semibold">Liam Chen</div><div class="small text-mute">STU-2482</div></div>
+              <div class="att-choice">
+                <button class="btn btn-teal" data-status="present">Present</button>
+                <button class="btn btn-outline-brand" data-status="late">Late</button>
+                <button class="btn btn-outline-brand" data-status="absent">Absent</button>
+              </div>
+            </div>
+            <div class="attendance-row">
+              <img src="https://i.pravatar.cc/60?img=25" alt="Priya Nair">
+              <div><div class="fw-semibold">Priya Nair</div><div class="small text-mute">STU-2483</div></div>
+              <div class="att-choice">
+                <button class="btn btn-outline-brand" data-status="present">Present</button>
+                <button class="btn btn-outline-brand" data-status="late">Late</button>
+                <button class="btn btn-brand" data-status="absent">Absent</button>
+              </div>
+            </div>
+            <div class="attendance-row">
+              <img src="https://i.pravatar.cc/60?img=33" alt="Yusuf Rahman">
+              <div><div class="fw-semibold">Yusuf Rahman</div><div class="small text-mute">STU-2484</div></div>
+              <div class="att-choice">
+                <button class="btn btn-teal" data-status="present">Present</button>
+                <button class="btn btn-outline-brand" data-status="late">Late</button>
+                <button class="btn btn-outline-brand" data-status="absent">Absent</button>
+              </div>
+            </div>
+            <div class="attendance-row">
+              <img src="https://i.pravatar.cc/60?img=41" alt="Emma Johansson">
+              <div><div class="fw-semibold">Emma Johansson</div><div class="small text-mute">STU-2485</div></div>
+              <div class="att-choice">
+                <button class="btn btn-outline-brand" data-status="present">Present</button>
+                <button class="btn btn-teal" data-status="late">Late</button>
+                <button class="btn btn-outline-brand" data-status="absent">Absent</button>
+              </div>
+            </div>
+            <div class="attendance-row">
+              <img src="https://i.pravatar.cc/60?img=18" alt="Kwame Mensah">
+              <div><div class="fw-semibold">Kwame Mensah</div><div class="small text-mute">STU-2486</div></div>
+              <div class="att-choice">
+                <button class="btn btn-teal" data-status="present">Present</button>
+                <button class="btn btn-outline-brand" data-status="late">Late</button>
+                <button class="btn btn-outline-brand" data-status="absent">Absent</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="text-end mt-3">
+            <button class="btn btn-brand" id="saveAttendanceBtn"><i class="fa-solid fa-floppy-disk me-1"></i> Save Attendance</button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="text-center small text-mute mt-4">&copy; 2026 EduCore School Management. All rights reserved.</footer>
+    </div>
+  </div>
+</div>
+
+<!-- Vendor scripts -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/aos/2.3.1/aos.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<!-- App script (single file, per project rule) -->
+<script src="assets/js/app.js"></script>
+</body>
+</html>
