@@ -68,5 +68,5 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(model_name="examsubject", constraint=models.CheckConstraint(condition=models.Q(("pass_marks__lte", models.F("max_marks"))), name="exam_subject_pass_lte_max")),
         migrations.AddConstraint(model_name="examresult", constraint=models.UniqueConstraint(fields=("exam_subject", "student"), name="unique_exam_result_student")),
         migrations.AddConstraint(model_name="examresult", constraint=models.CheckConstraint(condition=models.Q(("marks_obtained__gte", 0)), name="exam_result_marks_nonnegative")),
-        migrations.AddIndex(model_name="examresult", index=models.Index(fields=["student", "exam_subject"], name="exam_result_student_subject_idx")),
+        migrations.AddIndex(model_name="examresult", index=models.Index(fields=["student", "exam_subject"], name="exam_result_student_subj_idx")),
     ]
