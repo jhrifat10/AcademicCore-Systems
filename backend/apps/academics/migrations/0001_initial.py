@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
             ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
             ("name", models.CharField(max_length=30, unique=True)), ("start_date", models.DateField()),
             ("end_date", models.DateField()), ("is_current", models.BooleanField(default=False)),
-        ]),
+        ], options={"ordering": ("-start_date",)}),
         migrations.CreateModel(name="SchoolClass", fields=[
             ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
             ("name", models.CharField(max_length=60, unique=True)), ("code", models.SlugField(max_length=20, unique=True)),
@@ -28,7 +28,7 @@ class Migration(migrations.Migration):
             ("is_active", models.BooleanField(default=True)),
             ("classes", models.ManyToManyField(blank=True, related_name="subjects", to="academics.schoolclass")),
             ("teachers", models.ManyToManyField(blank=True, related_name="subjects", to="teachers.teacher")),
-        ]),
+        ], options={"ordering": ("name",)}),
         migrations.AddConstraint(model_name="academicyear", constraint=models.CheckConstraint(condition=models.Q(("end_date__gt", models.F("start_date"))), name="academic_year_valid_dates")),
         migrations.AddConstraint(model_name="academicyear", constraint=models.UniqueConstraint(condition=models.Q(("is_current", True)), fields=("is_current",), name="one_current_academic_year")),
         migrations.AddConstraint(model_name="section", constraint=models.UniqueConstraint(fields=("school_class", "academic_year", "name"), name="unique_section_class_year")),
