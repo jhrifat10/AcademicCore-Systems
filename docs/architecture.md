@@ -3,22 +3,35 @@
 ## Separation of concerns
 
 - `frontend/` contains the existing static HTML/CSS/JavaScript interface.
-- `backend/` contains the Django REST API and application configuration.
+- `backend/` contains the Django REST API, domain applications and application configuration.
 - `docs/` contains project and technical documentation.
 
-## Planned backend domains
+## Backend domains
 
-- accounts: users, roles, authentication and permissions
-- students: student profiles and enrollment
-- teachers: teacher profiles
-- academics: classes, sections and subjects
-- attendance: daily attendance records
-- fees: fee structures and payment records
+- **accounts**: email-based custom users, JWT authentication and reusable role permissions.
+- **students**: student profiles and academic-year/section enrollments, including roll numbers and section capacity.
+- **teachers**: teacher profiles.
+- **academics**: academic years, classes, sections and subjects.
+- **attendance**: daily attendance records, teacher section access and attendance summaries.
+- **fees**: class/year fee structures, student invoices, payment receipts, outstanding balances and collection reports.
+- **examinations**: exam schedules, subject schedules, student marks, grade calculation and subject-wise result reports.
+
+## Data relationships
+
+- A student can have one enrollment per academic year. Each enrollment belongs to a section and has a roll number unique within that section.
+- A section belongs to one school class and one academic year and may have an assigned class teacher.
+- An exam belongs to an academic year and school class. Exam subjects define their date, time, maximum marks and pass marks.
+- An exam result belongs to one exam subject and one student. Results are accepted only for active students enrolled in the exam's class and academic year.
+- Fee invoices are generated for an individual student against a fee structure and billing month. Payments are immutable ledger records linked to an invoice.
+
+## Authorization
+
+All API endpoints use JWT authentication by default. Admin and Super Admin manage core academic, student enrollment, examination and fee records. Teachers have scoped access to their assigned sections/subjects. Students can view only their own profile, enrollments, attendance, invoices, payments and examination results. Accountants can manage fee records and view fee reports.
 
 ## Integration approach
 
-The frontend will consume versioned JSON APIs from Django REST Framework. JWT access/refresh tokens will be introduced with the authentication implementation. Do not store passwords or sensitive credentials in frontend code or local storage.
+The frontend will consume JSON APIs from Django REST Framework. JWT access/refresh tokens are provided by the authentication endpoints. Do not store passwords, secret keys or database credentials in frontend code or local storage.
 
 ## Current milestone
 
-This commit establishes the repository layout and Django configuration scaffold. It does not yet implement domain models, migrations, CRUD endpoints, production CORS policy, or a working frontend login integration.
+The repository has a working Django REST API structure with implemented authentication, student, teacher, academic, attendance, fee and examination domains. GitHub Actions is configured to run Django checks, migration consistency checks and automated tests against PostgreSQL. Frontend-to-backend integration, local runtime verification and production deployment remain future milestones.
