@@ -31,7 +31,7 @@ class StudentEnrollmentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"academic_year": "Academic year must match the selected section."})
         if section and roll_number and section.capacity:
             enrolled_count = section.student_enrollments.exclude(pk=getattr(self.instance, "pk", None)).filter(status="active").count()
-            if not self.instance and enrolled_count >= section.capacity:
+            if enrolled_count >= section.capacity:
                 raise serializers.ValidationError({"section": "This section has reached its enrollment capacity."})
         if academic_year and enrollment_date:
             if not academic_year.start_date <= enrollment_date <= academic_year.end_date:
