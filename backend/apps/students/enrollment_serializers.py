@@ -1,0 +1,39 @@
+from rest_framework import serializers
+
+from .models import StudentEnrollment
+
+
+class StudentEnrollmentSerializer(serializers.ModelSerializer):
+    student_name = serializers.CharField(source="student.user.full_name", read_only=True, default="")
+    admission_number = serializers.CharField(source="student.admission_number", read_only=True)
+    class_name = serializers.CharField(source="section.school_class.name", read_only=True)
+    section_name = serializers.CharField(source="section.name", read_only=True)
+    academic_year_name = serializers.CharField(source="academic_year.name", read_only=True)
+
+    class Meta:
+        model = StudentEnrollment
+        fields = (
+            "id", "student", "student_name", "admission_number", "academic_year",
+            "academic_year_name", "section", "class_name", "section_name",
+            "roll_number", "enrollment_date", "status",
+        )
+        read_only_fields = ("id",)
+
+    def validate(self, attrs):
+        student = attrs.get("student", getattr(self.instance, "student", None))
+        section = attrs.get("section", getattr(self.instance, "section", None))
+        academic_year = attrs.get("academic_year", getattr(self.instance, "academic_year", None))
+        enrollment_date = attrs.get("enrollment_date", getattr(self.instance, "enrollment_date", None))
+        roll_number = attrs.get("roll_number", getattr(self.instance, "roll_number", None))
+        if student and student.status != "active":
+            raise serializers.ValidationError({"student": "Only active students can be enrolled."})
+        if section and academic_year and section.academic_year_id != academic_year.id:
+            raise serializers.ValidationError({"academic_year": "Academic year must match the selected section."})
+        if section and roll_number and section.capacity:
+            enrolled_count = section.student_enrollments.exclude(pk=getattr(self.instance, "pk", None)).filter(status="active").count()
+            if not self.instance and enrolled_count >= section.capacity:
+                raise serializers.ValidationError({"section": "This section has reached its enrollment capacity."})
+        if academic_year and enrollment_date:
+            if not academic_year.start_date <= enrollment_date <= academic_year.end_date:
+                raise serializers.ValidationError({"enrollment_date": "Enrollment date must fall within the academic year."})
+        return attrs
