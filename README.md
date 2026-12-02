@@ -114,6 +114,23 @@ All endpoints require JWT authentication.
 
 Teacher fields: optional linked account, unique employee ID, designation, qualification, phone, hire date, employment status and address. The linked account must have the Teacher role.
 
+## Academic Management API
+
+All endpoints require JWT authentication. Authenticated users can read academic setup data; only Admin, Super Admin, and Django superusers can create, update, or delete records.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET/POST | `/api/academics/years/` | Academic year list/create |
+| GET/PUT/PATCH/DELETE | `/api/academics/years/{id}/` | Academic year details |
+| GET/POST | `/api/academics/classes/` | Class list/create |
+| GET/PUT/PATCH/DELETE | `/api/academics/classes/{id}/` | Class details |
+| GET/POST | `/api/academics/sections/` | Section list/create |
+| GET/PUT/PATCH/DELETE | `/api/academics/sections/{id}/` | Section details |
+| GET/POST | `/api/academics/subjects/` | Subject list/create |
+| GET/PUT/PATCH/DELETE | `/api/academics/subjects/{id}/` | Subject details |
+
+An academic year is unique and only one year can be marked current. A section belongs to one class and one academic year, has a capacity and can be assigned a class teacher. Subjects can be linked to multiple classes and teachers.
+
 ## Local checks and tests
 
 From the repository root:
@@ -121,7 +138,7 @@ From the repository root:
 ```bash
 python backend/manage.py check
 python backend/manage.py makemigrations --check --dry-run
-python backend/manage.py test apps.accounts apps.students apps.teachers
+python backend/manage.py test apps.accounts apps.students apps.teachers apps.academics
 ```
 
 Configure a reachable PostgreSQL database in `.env` before running these commands. A GitHub Actions workflow also runs the checks and tests against PostgreSQL on pushes and pull requests.
@@ -135,7 +152,7 @@ Configure a reachable PostgreSQL database in `.env` before running these command
 - [x] Student and Teacher models, migrations, Django Admin and CRUD APIs
 - [x] Object-level access restrictions and API tests
 - [x] PostgreSQL-backed GitHub Actions test workflow
-- [ ] Academic year, class, section and subject models
+- [x] Academic year, class, section and subject models and CRUD APIs
 - [ ] Attendance and fee management models/APIs
 - [ ] Local PostgreSQL runtime verification
 - [ ] Frontend-to-backend API integration
