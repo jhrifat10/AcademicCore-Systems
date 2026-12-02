@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.db.models import Sum, Count
 from django.db.models.functions import TruncMonth
 from django.shortcuts import get_object_or_404
-from django.utils.dateparse import parse_date
+from django.utils import timezone\nfrom django.utils.dateparse import parse_date
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -123,8 +123,8 @@ class FeeReportView(APIView):
 
         start_value = request.query_params.get("start_date")
         end_value = request.query_params.get("end_date")
-        start_date = parse_date(start_value) if start_value else date(date.today().year, 1, 1)
-        end_date = parse_date(end_value) if end_value else date.today()
+        start_date = parse_date(start_value) if start_value else date(timezone.localdate().year, 1, 1)
+        end_date = parse_date(end_value) if end_value else timezone.localdate()
         if not start_date or not end_date or start_date > end_date:
             return Response({"detail": "Provide a valid date range using start_date and end_date (YYYY-MM-DD)."}, status=400)
 
