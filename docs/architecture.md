@@ -14,7 +14,7 @@
 - **academics**: academic years, classes, sections and subjects.
 - **attendance**: daily attendance records, teacher section access and attendance summaries.
 - **fees**: class/year fee structures, student invoices, payment receipts, outstanding balances and collection reports.
-- **examinations**: exam schedules, subject schedules, student marks, grade calculation and subject-wise result reports.
+- **examinations**: exam schedules, subject schedules, student marks, grade calculation and subject-wise result reports.\n- **dashboard**: read-only role-aware summary metrics for administrators, accountants, teachers and students.
 
 ## Data relationships
 
@@ -30,8 +30,8 @@ All API endpoints use JWT authentication by default. Admin and Super Admin manag
 
 ## Integration approach
 
-The frontend will consume JSON APIs from Django REST Framework. JWT access/refresh tokens are provided by the authentication endpoints. Do not store passwords, secret keys or database credentials in frontend code or local storage.
+The frontend will consume JSON APIs from Django REST Framework. The dashboard summary endpoint provides role-scoped live counts, attendance, fee balances, upcoming exams and student result information. JWT access/refresh tokens are provided by the authentication endpoints. Do not store passwords, secret keys or database credentials in frontend code or local storage.
 
 ## Current milestone
 
-The repository has a working Django REST API structure with implemented authentication, student, teacher, academic, attendance, fee and examination domains. GitHub Actions is configured to run Django checks, migration consistency checks and automated tests against PostgreSQL. Frontend-to-backend integration, local runtime verification and production deployment remain future milestones.
+The repository has a working Django REST API structure with implemented authentication, student, teacher, academic, attendance, fee, examination and role-aware dashboard domains. GitHub Actions is configured to run Django checks, migration consistency checks and automated tests against PostgreSQL. Frontend-to-backend integration, local runtime verification and production deployment remain future milestones.
