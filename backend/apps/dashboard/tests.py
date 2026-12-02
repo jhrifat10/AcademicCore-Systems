@@ -1,7 +1,6 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -80,11 +79,21 @@ class DashboardSummaryApiTests(APITestCase):
         StudentEnrollment.objects.create(
             student=other_student, academic_year=self.year, section=other_section, roll_number=1,
         )
+        Attendance.objects.create(
+            student=self.student, section=self.section,
+            attendance_date=self.today, status=Attendance.Status.PRESENT,
+        )
+        Attendance.objects.create(
+            student=other_student, section=other_section,
+            attendance_date=self.today, status=Attendance.Status.ABSENT,
+        )
         self.client.force_authenticate(self.teacher_user)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["overview"]["assigned_sections"], 1)
         self.assertEqual(response.data["overview"]["enrolled_students"], 1)
+        self.assertEqual(response.data["attendance_today"]["total"], 1)
+        self.assertEqual(response.data["attendance_today"]["present"], 1)
 
     def test_student_receives_own_profile_and_financial_summary(self):
         structure = FeeStructure.objects.create(
