@@ -191,51 +191,83 @@ async function confirmDelete(name = 'this record') {
 /* ------------------------------------------------------------------- *
  * 7. LOGIN FORM VALIDATION
  * ------------------------------------------------------------------- */
+const ACADEMICCORE_API_BASE = (window.ACADEMICCORE_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+function getStoredToken(key) { return sessionStorage.getItem(key) || localStorage.getItem(key); }
+function clearAuthTokens() {
+  ['academiccore_access','academiccore_refresh'].forEach((key) => {
+    sessionStorage.removeItem(key); localStorage.removeItem(key);
+  });
+}
+function storeAuthTokens(data, remember) {
+  clearAuthTokens();
+  const storage = remember ? localStorage : sessionStorage;
+  storage.setItem('academiccore_access', data.access);
+  if (data.refresh) storage.setItem('academiccore_refresh', data.refresh);
+}
+function logout() { clearAuthTokens(); window.location.href = 'login.html'; }
+async function apiRequest(path, options = {}, allowRefresh = true) {
+  const headers = new Headers(options.headers || {});
+  headers.set('Accept','application/json');
+  if (options.body && !headers.has('Content-Type')) headers.set('Content-Type','application/json');
+  const access = getStoredToken('academiccore_access');
+  if (access) headers.set('Authorization','Bearer ' + access);
+  let response;
+  try { response = await fetch(ACADEMICCORE_API_BASE + path,{...options,headers}); }
+  catch (error) { throw new Error('Cannot connect to the API. Start Django and check CORS settings.'); }
+  if (response.status === 401 && allowRefresh) {
+    const refresh = getStoredToken('academiccore_refresh');
+    if (refresh) {
+      const refreshed = await fetch(ACADEMICCORE_API_BASE + '/api/auth/token/refresh/',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({refresh}),
+      }).catch(() => null);
+      if (refreshed && refreshed.ok) {
+        const tokens = await refreshed.json();
+        storeAuthTokens({access:tokens.access,refresh:tokens.refresh || refresh},!!localStorage.getItem('academiccore_refresh'));
+        return apiRequest(path,options,false);
+      }
+    }
+    logout();
+    throw new Error('Session expired. Please sign in again.');
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(payload.detail || 'Request failed.');
+  }
+  return response.status === 204 ? null : response.json();
+}
 function initLoginForm() {
   const form = document.getElementById('loginForm');
   if (!form) return;
-
-  // Password show/hide toggle
-  document.querySelectorAll('.pw-toggle').forEach((icon) => {
-    icon.addEventListener('click', () => {
-      const input = document.querySelector(icon.dataset.target);
-      input.type = input.type === 'password' ? 'text' : 'password';
-      icon.classList.toggle('fa-eye');
-      icon.classList.toggle('fa-eye-slash');
-    });
-  });
-
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
+  document.querySelectorAll('.pw-toggle').forEach((icon) => icon.addEventListener('click', () => {
+    const input = document.querySelector(icon.dataset.target);
+    input.type = input.type === 'password' ? 'text' : 'password';
+    icon.classList.toggle('fa-eye'); icon.classList.toggle('fa-eye-slash');
+  }));
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
     const email = document.getElementById('loginEmail');
     const password = document.getElementById('loginPassword');
-    let valid = true;
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
-      email.classList.add('is-invalid-field');
-      valid = false;
-    } else {
-      email.classList.remove('is-invalid-field');
+    const remember = document.getElementById('rememberMe').checked;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()) || !password.value) {
+      showToast('error','Enter a valid email address and password.'); return;
     }
-
-    if (password.value.trim().length < 6) {
-      password.classList.add('is-invalid-field');
-      valid = false;
-    } else {
-      password.classList.remove('is-invalid-field');
-    }
-
-    if (!valid) {
-      showToast('error', 'Please check your email and password');
-      return;
-    }
-
-    const btn = form.querySelector('button[type="submit"]');
-    const original = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<span class="btn-mini-spinner"></span> Signing in…';
-
-    setTimeout(() => { window.location.href = 'dashboard.html'; }, 700);
+    const button = form.querySelector('button[type="submit"]');
+    const original = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = '<span class="btn-mini-spinner"></span> Signing in…';
+    try {
+      const response = await fetch(ACADEMICCORE_API_BASE + '/api/auth/token/',{
+        method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
+        body:JSON.stringify({email:email.value.trim(),password:password.value}),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || 'Incorrect email or password.');
+      storeAuthTokens(payload,remember);
+      window.location.href = 'dashboard.html';
+    } catch (error) {
+      showToast('error',error.message || 'Unable to sign in.');
+    } finally { button.disabled = false; button.innerHTML = original; }
   });
 }
 
