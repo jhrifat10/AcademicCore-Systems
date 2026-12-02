@@ -25,6 +25,8 @@ class StudentEnrollmentSerializer(serializers.ModelSerializer):
         academic_year = attrs.get("academic_year", getattr(self.instance, "academic_year", None))
         enrollment_date = attrs.get("enrollment_date", getattr(self.instance, "enrollment_date", None))
         roll_number = attrs.get("roll_number", getattr(self.instance, "roll_number", None))
+        if roll_number is not None and roll_number < 1:
+            raise serializers.ValidationError({"roll_number": "Roll number must be greater than zero."})
         if student and student.status != "active":
             raise serializers.ValidationError({"student": "Only active students can be enrolled."})
         if section and academic_year and section.academic_year_id != academic_year.id:
