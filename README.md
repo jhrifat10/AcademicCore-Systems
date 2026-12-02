@@ -221,9 +221,10 @@ The endpoint does not expose other students' personal, fee or result records. Co
 From the repository root:
 
 ```bash
+node --check frontend/assets/js/app.js
 python backend/manage.py check
 python backend/manage.py makemigrations --check --dry-run
-python backend/manage.py test apps.accounts apps.students apps.teachers apps.academics apps.attendance apps.fees apps.examinations
+python backend/manage.py test apps.accounts apps.students apps.teachers apps.academics apps.attendance apps.fees apps.examinations apps.dashboard
 ```
 
 Configure a reachable PostgreSQL database in `.env` before running these commands. A GitHub Actions workflow also runs the checks and tests against PostgreSQL on pushes and pull requests.
