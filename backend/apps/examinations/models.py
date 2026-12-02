@@ -112,7 +112,7 @@ class ExamResult(models.Model):
             models.UniqueConstraint(fields=("exam_subject", "student"), name="unique_exam_result_student"),
             models.CheckConstraint(condition=Q(marks_obtained__gte=0), name="exam_result_marks_nonnegative"),
         ]
-        indexes = [models.Index(fields=("student", "exam_subject"), name="exam_result_student_subject_idx")]
+        indexes = [models.Index(fields=("student", "exam_subject"), name="exam_result_student_subj_idx")]
 
     def clean(self):
         super().clean()
