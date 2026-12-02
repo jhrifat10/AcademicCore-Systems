@@ -14,7 +14,8 @@
 - **academics**: academic years, classes, sections and subjects.
 - **attendance**: daily attendance records, teacher section access and attendance summaries.
 - **fees**: class/year fee structures, student invoices, payment receipts, outstanding balances and collection reports.
-- **examinations**: exam schedules, subject schedules, student marks, grade calculation and subject-wise result reports.\n- **dashboard**: read-only role-aware summary metrics for administrators, accountants, teachers and students.
+- **examinations**: exam schedules, subject schedules, student marks, grade calculation and subject-wise result reports.
+- **dashboard**: read-only role-aware summary metrics for administrators, accountants, teachers and students.
 
 ## Data relationships
 
