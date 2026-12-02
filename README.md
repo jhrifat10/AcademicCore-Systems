@@ -198,6 +198,24 @@ Exam subjects validate the exam date, subject-to-class assignment, maximum marks
 
 Grade scale: A+ (80–100, 5.00), A (70–79, 4.00), A- (60–69, 3.50), B (50–59, 3.00), C (40–49, 2.00), D (33–39, 1.00), F (below 33, 0.00). Pass/fail is determined by the subject's configured pass mark.
 
+
+
+## Dashboard Summary API
+
+All dashboard data is read from the PostgreSQL database; this endpoint is read-only and requires JWT authentication.
+
+| Method | Endpoint | Access |
+| --- | --- | --- |
+| GET | `/api/dashboard/summary/` | Admin, Super Admin, Accountant, Teacher and Student |
+
+The response is role-aware:
+- **Admin/Super Admin:** active student/teacher/class/section totals, today's attendance breakdown and rate, current-month fee collection and outstanding balance, and upcoming exams.
+- **Accountant:** current-month collections, payment count, outstanding invoice balance and active student/fee-structure totals.
+- **Teacher:** assigned sections, enrolled students in assigned sections, assigned subjects, attendance for assigned sections today and upcoming exams for those classes.
+- **Student:** own admission/class/section/roll details, attendance summary for the current month, own outstanding fee balance, recent results and upcoming exams for the enrolled class.
+
+The endpoint does not expose other students' personal, fee or result records. Counts and financial values are calculated from live database records rather than frontend demo values.
+
 ## Local checks and tests
 
 From the repository root:
@@ -224,6 +242,7 @@ Configure a reachable PostgreSQL database in `.env` before running these command
 - [x] Fee management models, migrations, payment APIs, reports and access-control tests
 - [x] Student enrollment by academic year and section, with capacity and roll-number validation
 - [x] Examination schedules, subject schedules, marks entry, grade calculation, result reports and access-control tests
+- [x] Role-aware dashboard summary API with live school, attendance, finance and academic metrics
 - [ ] Local PostgreSQL runtime verification
 - [ ] Frontend-to-backend API integration
 
