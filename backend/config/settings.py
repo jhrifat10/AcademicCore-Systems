@@ -20,6 +20,7 @@ INSTALLED_APPS = [
     "apps.accounts.apps.AccountsConfig",
     "apps.students.apps.StudentsConfig",
     "apps.teachers.apps.TeachersConfig",
+    "apps.academics.apps.AcademicsConfig",
     "corsheaders",
     "rest_framework",
     "rest_framework_simplejwt",
