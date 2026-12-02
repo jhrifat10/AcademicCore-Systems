@@ -47,4 +47,4 @@ jobs:
       - name: Check migration consistency
         run: python backend/manage.py makemigrations --check --dry-run
       - name: Run backend tests
-        run: python backend/manage.py test apps.accounts apps.students apps.teachers apps.academics
+        run: python backend/manage.py test apps.accounts apps.students apps.teachers apps.academics apps.attendance
