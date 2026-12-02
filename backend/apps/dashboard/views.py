@@ -1,7 +1,6 @@
-from datetime import timedelta
 from decimal import Decimal
 
-from django.db.models import Avg, Count, DecimalField, ExpressionWrapper, F, Q, Sum, Value
+from django.db.models import Count, DecimalField, ExpressionWrapper, F, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.permissions import IsAuthenticated
@@ -53,22 +52,32 @@ class DashboardSummaryView(APIView):
         return values
 
     @staticmethod
+    def _with_invoice_balances(invoices):
+        payment_totals = FeePayment.objects.filter(
+            invoice_id=OuterRef("pk"),
+        ).order_by().values("invoice_id").annotate(
+            total=Sum("amount"),
+        ).values("total")
+        return invoices.annotate(
+            paid_total=Coalesce(
+                Subquery(payment_totals, output_field=DecimalField(max_digits=12, decimal_places=2)),
+                Value(Decimal("0.00")),
+                output_field=DecimalField(max_digits=12, decimal_places=2),
+            ),
+        ).annotate(
+            balance=ExpressionWrapper(
+                F("amount_due") - F("paid_total"),
+                output_field=DecimalField(max_digits=12, decimal_places=2),
+            )
+        )
+
+    @staticmethod
     def _finance_totals(today, month_start, invoices=None):
         payment_queryset = FeePayment.objects.filter(
             paid_at__date__gte=month_start, paid_at__date__lte=today,
         )
         invoice_queryset = invoices if invoices is not None else FeeInvoice.objects.all()
-        outstanding_expression = ExpressionWrapper(
-            F("amount_due") - F("paid_total"),
-            output_field=DecimalField(max_digits=12, decimal_places=2),
-        )
-        balances = invoice_queryset.annotate(
-            paid_total=Coalesce(
-                Sum("payments__amount"),
-                Value(Decimal("0.00")),
-                output_field=DecimalField(max_digits=12, decimal_places=2),
-            ),
-        ).annotate(balance=outstanding_expression)
+        balances = DashboardSummaryView._with_invoice_balances(invoice_queryset)
         return {
             "collected_this_month": payment_queryset.aggregate(
                 total=Sum("amount")
@@ -194,18 +203,7 @@ class DashboardSummaryView(APIView):
             )
         )
         invoices = FeeInvoice.objects.filter(student=student)
-        fee_balances = invoices.annotate(
-            paid_total=Coalesce(
-                Sum("payments__amount"),
-                Value(Decimal("0.00")),
-                output_field=DecimalField(max_digits=12, decimal_places=2),
-            ),
-        ).annotate(
-            balance=ExpressionWrapper(
-                F("amount_due") - F("paid_total"),
-                output_field=DecimalField(max_digits=12, decimal_places=2),
-            )
-        )
+        fee_balances = self._with_invoice_balances(invoices)
         recent_results = ExamResult.objects.filter(student=student).select_related(
             "exam_subject__exam", "exam_subject__subject",
         ).order_by("-created_at")[:5]
