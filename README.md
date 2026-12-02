@@ -1,72 +1,56 @@
-# AcademicCore Systems — School Management System
+# AcademicCore Systems
 
-A modern, responsive School Management dashboard built with **only frontend technologies** — no backend, no build tools, no frameworks. Just open `index.html` or use VS Code Live Server.
+A School Management System with a legacy HTML/CSS/JavaScript frontend and a Django REST Framework backend.
 
-## 📁 Folder structure (exactly as required — no extra files)
+## Architecture
 
-```
+```text
 AcademicCore-Systems/
-├── index.html          → redirects to login.html
-├── login.html
-├── dashboard.html
-├── students.html        → full CRUD reference module
-├── teachers.html         → same CRUD pattern as students
-├── attendance.html
-├── settings.html
-├── assets/
-│   ├── css/
-│   │   └── style.css    → ALL styles for every page (single file)
-│   ├── js/
-│   │   └── app.js         → ALL JavaScript for every page (single file)
-│   └── images/
+├── frontend/                 # Existing static UI (preserved)
+│   ├── index.html
+│   ├── login.html
+│   ├── dashboard.html
+│   ├── students.html
+│   ├── teachers.html
+│   ├── attendance.html
+│   ├── settings.html
+│   └── assets/
+│       ├── css/style.css
+│       └── js/app.js
+├── backend/                  # Django API
+│   ├── config/
+│   ├── apps/
+│   ├── manage.py
+│   └── requirements.txt
+├── docs/
+├── .env.example
+├── .gitignore
 └── README.md
 ```
 
-Only **one CSS file** and **one JS file** — every page loads the same two files, and each function in `app.js` checks whether its target element exists before running, so nothing breaks across pages.
+## Technology
 
-## 🚀 How to run
+- Frontend: HTML5, CSS3, JavaScript (ES6), Bootstrap 5 and existing CDN libraries.
+- Backend: Python, Django, Django REST Framework.
+- Database: PostgreSQL (environment-configured).
+- Authentication: JWT via Simple JWT.
 
-**Option A — Just open it:**
-Double-click `index.html` (or `login.html`) — it opens in your browser.
+## Frontend
 
-**Option B — VS Code Live Server (recommended):**
-1. Install the "Live Server" extension in VS Code.
-2. Open this `AcademicCore-Systems` folder in VS Code (`File → Open Folder`) — make sure this is the folder you open, not a parent folder containing it.
-3. Right-click `login.html` → **Open with Live Server**.
+Open `frontend/login.html` directly or serve the `frontend/` directory with VS Code Live Server. The current UI still uses demo/in-memory data; API integration is a later development step.
 
-## 🧱 Tech stack (CDN only, no npm install needed)
+## Backend setup
 
-- HTML5, CSS3, JavaScript (ES6)
-- Bootstrap 5 — layout & components
-- Font Awesome — icons
-- AOS — scroll animations
-- Chart.js — dashboard charts
-- DataTables.js — sortable/searchable/paginated tables
-- SweetAlert2 — toast notifications & confirmation dialogs
-- FullCalendar.js — dashboard calendar
+Requirements: Python 3.11+ and PostgreSQL.
 
-## ✅ What's built
+1. Create and activate a virtual environment.
+2. Install dependencies: `pip install -r backend/requirements.txt`.
+3. Copy `.env.example` to `.env` and configure database credentials.
+4. From the repository root run: `python backend/manage.py check`.
+5. Run migrations and start the API after database configuration: `python backend/manage.py migrate` then `python backend/manage.py runserver`.
 
-| Page | What it does |
-|---|---|
-| **Login** | Email/password form with validation + show/hide password |
-| **Dashboard** | Stat widgets, income/expense chart, attendance donut, student performance line chart, mini calendar, activity feed, notifications |
-| **Students** | Full CRUD: add/edit modal, delete with confirmation, search, class/status filters, pagination, Excel export, PDF export, print |
-| **Teachers** | Same CRUD pattern as Students (add/edit/delete/search/pagination) |
-| **Attendance** | Mark Present/Late/Absent per student, save button |
-| **Settings** | Tabbed profile / security / notification preferences forms |
+The backend is an initial scaffold. Domain models, API endpoints, JWT login flow, and frontend integration have not yet been implemented.
 
-## 🎨 Design
+## Security
 
-- **Colors**: navy/indigo primary, teal accent, amber for warnings, coral for destructive actions — defined as CSS variables at the top of `style.css`
-- **Glassmorphism** cards (frosted blur) throughout
-- **Dark/Light mode** toggle in the top navbar, saved in `localStorage`
-- Fully responsive: sidebar collapses into a mobile drawer below 992px width
-
-## 🧩 Adding a new module (e.g. "Parents")
-
-1. Copy `teachers.html` → `parents.html`, rename labels/fields.
-2. In `app.js`, copy the "TEACHERS CRUD" section, rename the data array and function names (e.g. `parentsData`, `initParentsPage()`), and call `initParentsPage()` in the `DOMContentLoaded` listener at the bottom of the file.
-3. Add `{ href: 'parents.html', icon: 'fa-people-roof', label: 'Parents' }` to the `NAV_ITEMS` array so it appears in the sidebar automatically on every page.
-
-No other files need to change — this is why everything lives in one `style.css` and one `app.js`.
+Never commit `.env`, database credentials, secret keys, or production data. Use `.env.example` only for placeholder configuration.
