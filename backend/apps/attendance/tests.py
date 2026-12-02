@@ -83,3 +83,31 @@ class AttendanceApiTests(APITestCase):
         self.client.force_authenticate(self.teacher_user)
         response = self.client.post("/api/attendance/", payload, format="json")
         self.assertEqual(response.status_code, 400)
+
+    def test_teacher_can_get_daily_attendance_report_for_assigned_section(self):
+        Attendance.objects.create(
+            student=self.student, section=self.section,
+            attendance_date=date(2026, 12, 1), status=Attendance.Status.PRESENT,
+        )
+        self.client.force_authenticate(self.teacher_user)
+        response = self.client.get(
+            f"/api/attendance/report/?date=2026-12-01&section={self.section.id}"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["total"], 1)
+        self.assertEqual(response.data["present"], 1)
+
+    def test_teacher_cannot_view_unassigned_section_report(self):
+        other_user = User.objects.create_user(
+            email="other.teacher@example.com", password="StrongPass123!", role=User.Role.TEACHER,
+        )
+        other_teacher = Teacher.objects.create(user=other_user, employee_id="T-003")
+        other_section = Section.objects.create(
+            school_class=self.school_class, academic_year=self.year,
+            name="C", class_teacher=other_teacher, capacity=25,
+        )
+        self.client.force_authenticate(self.teacher_user)
+        response = self.client.get(
+            f"/api/attendance/report/?date=2026-12-01&section={other_section.id}"
+        )
+        self.assertEqual(response.status_code, 404)
