@@ -316,16 +316,66 @@ function dashboardExams(target,exams) {
 function renderDashboard(data,user) {
   const role=data.role;
   const overview=data.overview || {};
+  const attendance=data.attendance_today || data.attendance_this_month || {};
   document.getElementById('dashboardWelcome').textContent='Welcome back, '+(user.full_name || user.first_name || 'there')+' 👋';
   document.getElementById('dashboardSubtitle').textContent='Your latest information from AcademicCore Systems.';
   document.getElementById('topbarUserName').textContent=user.full_name || user.email || 'User';
   document.getElementById('topbarUserRole').textContent=(user.role || role).replace(/_/g,' ');
   const metrics=document.getElementById('dashboardMetrics');
+  const attendanceColumn=document.getElementById('dashboardAttendanceColumn');
+  const financeColumn=document.getElementById('dashboardFinanceColumn');
   if(role==='admin') {
-    metrics.innerHTML='<div class="col-6 col-xl-3"><div class="glass-card stat-card"><div class="stat-value">'+overview.total_students+'</div><div class="stat-label">Active Students</div></div></div>';
-  } else {
-    metrics.innerHTML='<div class="glass-card stat-card"><div class="stat-value">'+role+'</div></div>';
+    metrics.innerHTML=[
+      dashboardMetric('fa-user-graduate','icon-1','Active Students',overview.total_students),
+      dashboardMetric('fa-chalkboard-user','icon-2','Active Teachers',overview.total_teachers),
+      dashboardMetric('fa-school','icon-3','Active Classes',overview.total_classes),
+      dashboardMetric('fa-layer-group','icon-4','Active Sections',overview.total_sections)
+    ].join('');
+    document.getElementById('dashboardFinance').innerHTML=dashboardFinance(data.finance);
+  } else if(role==='accountant') {
+    metrics.innerHTML=[
+      dashboardMetric('fa-user-graduate','icon-1','Active Students',overview.active_students),
+      dashboardMetric('fa-file-invoice-dollar','icon-2','Active Fee Structures',overview.active_fee_structures),
+      dashboardMetric('fa-money-bill-transfer','icon-3','Payments This Month',data.finance.payments_this_month),
+      dashboardMetric('fa-receipt','icon-4','Unpaid Invoices',data.finance.unpaid_invoice_count)
+    ].join('');
+    attendanceColumn.classList.add('d-none');
+    document.getElementById('dashboardFinance').innerHTML=dashboardFinance(data.finance);
+  } else if(role==='teacher') {
+    metrics.innerHTML=[
+      dashboardMetric('fa-people-group','icon-1','Assigned Sections',overview.assigned_sections),
+      dashboardMetric('fa-user-graduate','icon-2','Enrolled Students',overview.enrolled_students),
+      dashboardMetric('fa-book','icon-3','Assigned Subjects',overview.assigned_subjects),
+      dashboardMetric('fa-calendar-check','icon-4','Attendance Today',attendance.total)
+    ].join('');
+    financeColumn.classList.add('d-none');
+  } else if(role==='student') {
+    const profile=data.profile || {};
+    metrics.innerHTML=[
+      dashboardMetric('fa-id-card','icon-1','Admission Number',profile.admission_number || 'Not linked'),
+      dashboardMetric('fa-school','icon-2','Class / Section',profile.class ? profile.class+' / '+profile.section : 'Not assigned'),
+      dashboardMetric('fa-list-ol','icon-3','Roll Number',profile.roll_number == null ? '—' : profile.roll_number),
+      dashboardMetric('fa-wallet','icon-4','Outstanding Fee',dashboardMoney(data.fees.outstanding_balance))
+    ].join('');
+    document.getElementById('attendancePeriod').textContent='This month';
+    financeColumn.classList.add('d-none');
+    attendanceColumn.querySelector('.card-head h6').textContent='My Attendance';
+    document.getElementById('dashboardProfileColumn').classList.remove('d-none');
+    document.getElementById('dashboardResultsColumn').classList.remove('d-none');
+    document.getElementById('dashboardProfile').innerHTML=
+      '<div class="d-flex justify-content-between py-2 border-bottom"><span>Academic Year</span><strong>'+
+      dashboardEscape(profile.academic_year || '—')+'</strong></div><div class="d-flex justify-content-between py-2 border-bottom">'+
+      '<span>Admission Status</span><strong>'+dashboardEscape(profile.status || '—')+'</strong></div>';
+    const results=data.recent_results || [];
+    document.getElementById('dashboardResults').innerHTML=results.length ? results.map(function(result) {
+      return '<div class="activity-row"><div class="activity-icon icon-3"><i class="fa-solid fa-award"></i></div><div><div class="fw-semibold">'+
+        dashboardEscape(result.exam)+' · '+dashboardEscape(result.subject)+'</div><div class="small text-mute">'+
+        dashboardEscape(result.marks_obtained)+' / '+dashboardEscape(result.max_marks)+' marks · Grade '+
+        dashboardEscape(result.grade)+' · GPA '+dashboardEscape(result.grade_point)+'</div></div></div>';
+    }).join('') : '<div class="text-soft small">No published results yet.</div>';
   }
+  if(role!=='accountant') dashboardAttendance(document.getElementById('dashboardAttendance'),attendance);
+  dashboardExams(document.getElementById('dashboardExams'),data.upcoming_exams || []);
 }
 async function initDashboardPage() {
   if(!document.getElementById('dashboardMetrics')) return;
