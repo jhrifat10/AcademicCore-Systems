@@ -30,8 +30,8 @@ All API endpoints use JWT authentication by default. Admin and Super Admin manag
 
 ## Integration approach
 
-The frontend will consume JSON APIs from Django REST Framework. The dashboard summary endpoint provides role-scoped live counts, attendance, fee balances, upcoming exams and student result information. JWT access/refresh tokens are provided by the authentication endpoints. Do not store passwords, secret keys or database credentials in frontend code or local storage.
+The frontend consumes JSON APIs from Django REST Framework. The login page obtains JWT access/refresh tokens; the dashboard calls the authenticated profile and role-aware summary endpoints. Access tokens are held in session storage by default (or local storage when Remember me is selected), and refresh tokens are used to renew expired access tokens. The local frontend origin must be included in `CORS_ALLOWED_ORIGINS`. Do not store passwords, secret keys or database credentials in frontend code.
 
 ## Current milestone
 
-The repository has a working Django REST API structure with implemented authentication, student, teacher, academic, attendance, fee, examination and role-aware dashboard domains. GitHub Actions is configured to run Django checks, migration consistency checks and automated tests against PostgreSQL. Frontend-to-backend integration, local runtime verification and production deployment remain future milestones.
+The repository has a working Django REST API structure with implemented authentication, student, teacher, academic, attendance, fee, examination and role-aware dashboard domains. GitHub Actions is configured to run Django checks, migration consistency checks and automated tests against PostgreSQL. JWT login and dashboard integration are implemented. The Students, Teachers, Attendance, Fees and Examinations page integrations, local runtime verification and production deployment remain future milestones.
