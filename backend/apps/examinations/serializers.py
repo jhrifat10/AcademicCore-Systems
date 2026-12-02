@@ -31,6 +31,14 @@ class ExamSerializer(serializers.ModelSerializer):
         if academic_year and start_date and end_date:
             if start_date < academic_year.start_date or end_date > academic_year.end_date:
                 raise serializers.ValidationError("Exam dates must fall within the selected academic year.")
+        name = attrs.get("name", getattr(self.instance, "name", None))
+        school_class = attrs.get("school_class", getattr(self.instance, "school_class", None))
+        if name and school_class and academic_year:
+            duplicate = Exam.objects.filter(name=name, school_class=school_class, academic_year=academic_year)
+            if self.instance:
+                duplicate = duplicate.exclude(pk=self.instance.pk)
+            if duplicate.exists():
+                raise serializers.ValidationError({"name": "An exam with this name already exists for this class and academic year."})
         return attrs
 
 
@@ -60,6 +68,12 @@ class ExamSubjectSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"exam_date": "Subject exam date must fall within the exam schedule."})
         if exam and subject and subject.classes.exists() and not subject.classes.filter(pk=exam.school_class_id).exists():
             raise serializers.ValidationError({"subject": "This subject is not assigned to the exam's class."})
+        if exam and subject:
+            duplicate = ExamSubject.objects.filter(exam=exam, subject=subject)
+            if self.instance:
+                duplicate = duplicate.exclude(pk=self.instance.pk)
+            if duplicate.exists():
+                raise serializers.ValidationError({"subject": "This subject is already scheduled for this exam."})
         start_time = attrs.get("start_time", getattr(self.instance, "start_time", None))
         end_time = attrs.get("end_time", getattr(self.instance, "end_time", None))
         if start_time and end_time and end_time <= start_time:
@@ -107,6 +121,12 @@ class ExamResultSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         if request and request.user.role == User.Role.TEACHER and exam_subject and not teaches_subject(request.user, exam_subject.subject):
             raise serializers.ValidationError({"exam_subject": "You can enter marks only for subjects assigned to your teacher profile."})
+        if exam_subject and student:
+            duplicate = ExamResult.objects.filter(exam_subject=exam_subject, student=student)
+            if self.instance:
+                duplicate = duplicate.exclude(pk=self.instance.pk)
+            if duplicate.exists():
+                raise serializers.ValidationError({"student": "A result already exists for this student and exam subject."})
         if exam_subject and marks is not None and (marks < 0 or marks > exam_subject.max_marks):
             raise serializers.ValidationError({"marks_obtained": f"Marks must be between 0 and {exam_subject.max_marks}."})
         return attrs
