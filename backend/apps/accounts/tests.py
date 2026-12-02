@@ -1,9 +1,18 @@
+from django.test import SimpleTestCase
 from django.urls import reverse
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.test import APIRequestFactory, APITestCase
 from rest_framework_simplejwt.tokens import AccessToken
 
 from .models import User
+from .permissions import (
+    IsAccountant,
+    IsAdminOrSuperAdmin,
+    IsSchoolStaff,
+    IsStudent,
+    IsSuperAdmin,
+    IsTeacher,
+)
 
 
 class UserManagerTests(APITestCase):
@@ -64,3 +73,53 @@ class AuthenticationApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["email"], self.user.email)
         self.assertEqual(response.data["role"], User.Role.TEACHER)
+
+
+class RolePermissionTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = APIRequestFactory()
+
+    def has_access(self, permission_class, role, is_superuser=False):
+        request = self.factory.get("/")
+        request.user = type(
+            "PermissionTestUser",
+            (),
+            {
+                "is_authenticated": True,
+                "is_superuser": is_superuser,
+                "role": role,
+            },
+        )()
+        return permission_class().has_permission(request, view=None)
+
+    def test_each_role_has_access_to_its_own_permission(self):
+        cases = (
+            (IsSuperAdmin, User.Role.SUPER_ADMIN),
+            (IsAdminOrSuperAdmin, User.Role.ADMIN),
+            (IsTeacher, User.Role.TEACHER),
+            (IsStudent, User.Role.STUDENT),
+            (IsAccountant, User.Role.ACCOUNTANT),
+        )
+
+        for permission_class, role in cases:
+            with self.subTest(permission=permission_class.__name__):
+                self.assertTrue(self.has_access(permission_class, role))
+
+    def test_student_cannot_access_admin_or_staff_permissions(self):
+        self.assertFalse(self.has_access(IsSuperAdmin, User.Role.STUDENT))
+        self.assertFalse(self.has_access(IsAdminOrSuperAdmin, User.Role.STUDENT))
+        self.assertFalse(self.has_access(IsSchoolStaff, User.Role.STUDENT))
+
+    def test_school_staff_permission_allows_admin_teacher_and_accountant(self):
+        for role in (User.Role.ADMIN, User.Role.TEACHER, User.Role.ACCOUNTANT):
+            with self.subTest(role=role):
+                self.assertTrue(self.has_access(IsSchoolStaff, role))
+
+    def test_django_superuser_bypasses_role_restrictions(self):
+        self.assertTrue(
+            self.has_access(IsSuperAdmin, User.Role.STUDENT, is_superuser=True)
+        )
+
+    def test_unknown_or_missing_role_is_denied(self):
+        self.assertFalse(self.has_access(IsTeacher, "unknown"))
+        self.assertFalse(self.has_access(IsTeacher, None))

@@ -19,7 +19,7 @@ AcademicCore-Systems/
 │       └── js/app.js
 ├── backend/
 │   ├── config/               # Django project settings and URLs
-│   ├── apps/accounts/        # Custom user model and authentication API
+│   ├── apps/accounts/        # Users, JWT authentication and role permissions
 │   ├── apps/                 # Future school-domain apps
 │   ├── manage.py
 │   └── requirements.txt
@@ -72,7 +72,35 @@ Example token request:
 }
 ```
 
-User roles currently defined: `super_admin`, `admin`, `teacher`, `student`, and `accountant`. Public self-registration is intentionally not enabled; user accounts should currently be created by an administrator.
+User roles: `super_admin`, `admin`, `teacher`, `student`, and `accountant`. Public self-registration is intentionally not enabled; user accounts should currently be created by an administrator.
+
+## Role-based access control
+
+Reusable DRF permission classes are available in `apps.accounts.permissions`:
+
+| Permission class | Allowed role(s) |
+| --- | --- |
+| `IsSuperAdmin` | Super Admin |
+| `IsAdminOrSuperAdmin` | Admin, Super Admin |
+| `IsTeacher` | Teacher |
+| `IsStudent` | Student |
+| `IsAccountant` | Accountant |
+| `IsSchoolStaff` | Admin, Super Admin, Teacher, Accountant |
+
+Django superusers bypass these role checks. Apply the appropriate permission to each API view, for example:
+
+```python
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.views import APIView
+
+from apps.accounts.permissions import IsAdminOrSuperAdmin
+
+
+class ExampleAdminView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOrSuperAdmin]
+```
+
+These permission classes are reusable building blocks. They do not automatically protect future endpoints; each endpoint must explicitly select the appropriate permission class. Object-level rules (such as a student accessing only their own records) will be added with the related domain APIs.
 
 ## Current implementation status
 
@@ -80,7 +108,8 @@ User roles currently defined: `super_admin`, `admin`, `teacher`, `student`, and 
 - [x] Custom email-based user model and initial migration
 - [x] Role field and Django Admin user management
 - [x] JWT obtain/refresh endpoints and authenticated profile endpoint
-- [ ] Role-specific API permissions and school-domain models
+- [x] Reusable role-based permission classes and permission tests
+- [ ] School-domain models and role-protected CRUD APIs
 - [ ] PostgreSQL migration and runtime verification
 - [ ] Frontend-to-backend API integration
 
