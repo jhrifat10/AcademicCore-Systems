@@ -271,6 +271,34 @@ function initLoginForm() {
   });
 }
 
+function renderDashboard(data,user) {
+  const role=data.role;
+  const overview=data.overview || {};
+  document.getElementById('dashboardWelcome').textContent='Welcome back, '+(user.full_name || user.first_name || 'there')+' 👋';
+  document.getElementById('dashboardSubtitle').textContent='Your latest information from AcademicCore Systems.';
+  document.getElementById('topbarUserName').textContent=user.full_name || user.email || 'User';
+  document.getElementById('topbarUserRole').textContent=(user.role || role).replace(/_/g,' ');
+  const metrics=document.getElementById('dashboardMetrics');
+  if(role==='admin') {
+    metrics.innerHTML='<div class="col-6 col-xl-3"><div class="glass-card stat-card"><div class="stat-value">'+overview.total_students+'</div><div class="stat-label">Active Students</div></div></div>';
+  } else {
+    metrics.innerHTML='<div class="glass-card stat-card"><div class="stat-value">'+role+'</div></div>';
+  }
+}
+async function initDashboardPage() {
+  if(!document.getElementById('dashboardMetrics')) return;
+  if(!getStoredToken('academiccore_access')) { window.location.href='login.html'; return; }
+  const loading=document.getElementById('dashboardLoading');
+  const error=document.getElementById('dashboardError');
+  try {
+    const response=await Promise.all([apiRequest('/api/dashboard/summary/'),apiRequest('/api/auth/me/')]);
+    renderDashboard(response[0],response[1]);
+  } catch(err) {
+    error.textContent=err.message;
+    error.classList.remove('d-none');
+  } finally { loading.classList.add('d-none'); }
+}
+
 /* ------------------------------------------------------------------- *
  * 8. DASHBOARD: counters, charts, calendar
  * ------------------------------------------------------------------- */
@@ -690,6 +718,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (typeof AOS !== 'undefined') AOS.init({ duration: 600, once: true, offset: 30 });
 
   initLoginForm();
+  initDashboardPage();
 
   animateStatCounters();
   buildIncomeExpenseChart();
