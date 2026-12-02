@@ -1,6 +1,6 @@
 /**
  * =========================================================================
- * EduCore Lite — School Management System
+ * AcademicCore Systems — School Management System
  * app.js — ALL JavaScript for the entire project lives in this ONE file
  * (per project rule: no extra JS files).
  *
@@ -73,7 +73,7 @@ function buildSidebar() {
       <div class="side-brand">
         <div class="brand-icon"><i class="fa-solid fa-graduation-cap text-white"></i></div>
         <div>
-          <div class="brand-text">EduCore</div>
+          <div class="brand-text">AcademicCore Systems</div>
           <div class="brand-sub">School Management</div>
         </div>
       </div>
