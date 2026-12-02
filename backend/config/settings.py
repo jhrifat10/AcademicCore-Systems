@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     "apps.students.apps.StudentsConfig",
     "apps.teachers.apps.TeachersConfig",
     "apps.academics.apps.AcademicsConfig",
+    "apps.attendance.apps.AttendanceConfig",
     "corsheaders",
     "rest_framework",
     "rest_framework_simplejwt",
