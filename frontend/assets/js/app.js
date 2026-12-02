@@ -79,7 +79,7 @@ function buildSidebar() {
       </div>
       <nav class="side-nav">${links}</nav>
       <div class="p-3 border-top" style="border-color:rgba(255,255,255,0.08) !important;">
-        <a href="login.html" class="nav-link">
+        <a href="login.html" class="nav-link" data-logout>
           <i class="fa-solid fa-right-from-bracket"></i>
           <span>Log Out</span>
         </a>
@@ -114,15 +114,15 @@ function buildTopbar() {
           <div class="user-box" data-bs-toggle="dropdown">
             <img src="https://i.pravatar.cc/72?img=47" alt="Admin">
             <div class="d-none d-md-block">
-              <div class="u-name">Aisha Rahman</div>
-              <div class="u-role">Administrator</div>
+              <div class="u-name" id="topbarUserName">User</div>
+              <div class="u-role" id="topbarUserRole">Account</div>
             </div>
           </div>
           <ul class="dropdown-menu dropdown-menu-end shadow border-0 mt-2">
             <li><a class="dropdown-item" href="settings.html"><i class="fa-solid fa-user me-2"></i>My Profile</a></li>
             <li><a class="dropdown-item" href="settings.html"><i class="fa-solid fa-gear me-2"></i>Settings</a></li>
             <li><hr class="dropdown-divider"></li>
-            <li><a class="dropdown-item text-danger" href="login.html"><i class="fa-solid fa-right-from-bracket me-2"></i>Log Out</a></li>
+            <li><a class="dropdown-item text-danger" href="login.html" data-logout><i class="fa-solid fa-right-from-bracket me-2"></i>Log Out</a></li>
           </ul>
         </div>
       </div>
@@ -811,6 +811,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   initLoginForm();
   initDashboardPage();
+  document.querySelectorAll('[data-logout]').forEach((link) => link.addEventListener('click', (event) => {
+    event.preventDefault();
+    logout();
+  }));
 
   animateStatCounters();
   buildIncomeExpenseChart();
