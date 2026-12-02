@@ -137,12 +137,12 @@ All endpoints require JWT authentication.
 
 | Method | Endpoint | Access |
 | --- | --- | --- |
-| GET/POST | `/api/attendance/` | Admin manages all; Teacher manages assigned sections; Student reads own records |
+| GET/POST | `/api/attendance/` | Admin manages all; Teacher manages assigned sections; Student reads own records |\n| GET | `/api/attendance/report/?date=YYYY-MM-DD&section={id}` | Daily status totals for Admin or the assigned Teacher |
 | GET/PUT/PATCH/DELETE | `/api/attendance/{id}/` | Admin; assigned Teacher; Student read-only for own record |
 
 Attendance statuses: `present`, `absent`, `late`, and `excused`. Each record links a student to a section and date, records the marking user, and prevents duplicate entries for the same student, section, and day. Attendance dates must fall within the section's academic year. List filters support `?section={id}`, `?date=YYYY-MM-DD`, and (for administrators) `?student={id}`.
 
-Teachers can only record or update attendance for sections where they are assigned as class teacher. Students can only view their own attendance records.
+Teachers can only record or update attendance and view reports for sections where they are assigned as class teacher. Students can only view their own attendance records. Daily reports return total, present, absent, late and excused counts.
 
 ## Local checks and tests
 
