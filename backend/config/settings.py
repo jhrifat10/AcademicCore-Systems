@@ -23,6 +23,7 @@ INSTALLED_APPS = [
     "apps.academics.apps.AcademicsConfig",
     "apps.attendance.apps.AttendanceConfig",
     "apps.fees.apps.FeesConfig",
+    "apps.examinations.apps.ExaminationsConfig",
     "corsheaders",
     "rest_framework",
     "rest_framework_simplejwt",
