@@ -2,7 +2,9 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from apps.students.models import Student
+from apps.students.models import Student, StudentEnrollment
+from apps.accounts.models import User
+from .permissions import teaches_subject
 from .models import Exam, ExamSubject, ExamResult
 
 
@@ -58,6 +60,10 @@ class ExamSubjectSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"exam_date": "Subject exam date must fall within the exam schedule."})
         if exam and subject and subject.classes.exists() and not subject.classes.filter(pk=exam.school_class_id).exists():
             raise serializers.ValidationError({"subject": "This subject is not assigned to the exam's class."})
+        start_time = attrs.get("start_time", getattr(self.instance, "start_time", None))
+        end_time = attrs.get("end_time", getattr(self.instance, "end_time", None))
+        if start_time and end_time and end_time <= start_time:
+            raise serializers.ValidationError({"end_time": "End time must be later than start time."})
         return attrs
 
 
@@ -90,6 +96,17 @@ class ExamResultSerializer(serializers.ModelSerializer):
         marks = attrs.get("marks_obtained", getattr(self.instance, "marks_obtained", None))
         if student and student.status != Student.Status.ACTIVE:
             raise serializers.ValidationError({"student": "Results can only be entered for active students."})
+        if exam_subject and student:
+            enrolled = StudentEnrollment.objects.filter(
+                student=student, academic_year=exam_subject.exam.academic_year,
+                section__school_class=exam_subject.exam.school_class,
+                status=StudentEnrollment.Status.ACTIVE,
+            ).exists()
+            if not enrolled:
+                raise serializers.ValidationError({"student": "Student must have an active enrollment in the exam class and academic year."})
+        request = self.context.get("request")
+        if request and request.user.role == User.Role.TEACHER and exam_subject and not teaches_subject(request.user, exam_subject.subject):
+            raise serializers.ValidationError({"exam_subject": "You can enter marks only for subjects assigned to your teacher profile."})
         if exam_subject and marks is not None and (marks < 0 or marks > exam_subject.max_marks):
             raise serializers.ValidationError({"marks_obtained": f"Marks must be between 0 and {exam_subject.max_marks}."})
         return attrs
