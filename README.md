@@ -41,7 +41,7 @@ AcademicCore-Systems/
 
 ## Frontend
 
-Open `frontend/login.html` directly or serve the `frontend/` directory with VS Code Live Server. The current UI still uses demo/in-memory data; API integration is a later development step.
+Serve the `frontend/` directory with VS Code Live Server (default port `5500`) and run the Django API at `http://127.0.0.1:8000`. The Login page now obtains JWT tokens from the backend, and the Dashboard loads role-specific live metrics from `/api/dashboard/summary/`. Other management pages are still being integrated and may continue to use demo/in-memory data.
 
 ## Backend setup
 
