@@ -64,7 +64,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(model_name="feestructure", constraint=models.UniqueConstraint(fields=("title", "school_class", "academic_year"), name="unique_fee_structure_class_year")),
         migrations.AddConstraint(model_name="feestructure", constraint=models.CheckConstraint(condition=models.Q(("amount__gt", Decimal("0"))), name="fee_structure_amount_positive")),
-        migrations.AddConstraint(model_name="feestructure", constraint=models.CheckConstraint(condition=models.Q(("due_day__isnull", True), ("due_day__gte", 1), ("due_day__lte", 28), _connector="OR"), name="fee_structure_due_day_valid")),
+        migrations.AddConstraint(model_name="feestructure", constraint=models.CheckConstraint(condition=(models.Q(("due_day__isnull", True)) | models.Q(("due_day__gte", 1), ("due_day__lte", 28))), name="fee_structure_due_day_valid")),
         migrations.AddIndex(model_name="feestructure", index=models.Index(fields=["school_class", "academic_year", "is_active"], name="fee_structure_lookup_idx")),
         migrations.AddConstraint(model_name="feeinvoice", constraint=models.UniqueConstraint(fields=("student", "fee_structure", "billing_month"), name="unique_student_fee_month")),
         migrations.AddConstraint(model_name="feeinvoice", constraint=models.CheckConstraint(condition=models.Q(("amount_due__gt", Decimal("0"))), name="fee_invoice_amount_positive")),
