@@ -100,6 +100,19 @@ All endpoints require JWT authentication.
 
 Student fields: optional linked account, unique admission number, date of birth, gender, guardian details, address, admission date and status. The linked account must have the Student role.
 
+
+
+## Student Enrollment API
+
+Student records can be enrolled into a section for an academic year. An active student can have one enrollment per academic year, and each section has unique roll numbers and an enforced capacity.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET/POST | `/api/students/enrollments/` | List or create student enrollments |
+| GET/PUT/PATCH/DELETE | `/api/students/enrollments/{id}/` | Enrollment details and maintenance |
+
+Only Admin and Super Admin can create or modify enrollments. Students can view their own enrollment; Teachers can view enrollments in sections where they are assigned as class teacher.
+
 ## Teacher API
 
 All endpoints require JWT authentication.
@@ -165,6 +178,26 @@ Fee structures support monthly tuition, admission, examination, transport and ot
 
 Invoice status is calculated as `unpaid`, `partial`, `overdue` or `paid`. List filters include `?student={id}`, `?billing_month=YYYY-MM-DD`, `?fee_structure={id}` and `?status=paid|partial|overdue|unpaid`. Payment history can be filtered by `?invoice={id}`.
 
+
+
+## Examination Management API
+
+All endpoints require JWT authentication. Admin and Super Admin manage exam schedules and subject schedules. Teachers can enter and update marks only for subjects assigned to their teacher profile. Students can read only their own results.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET/POST | `/api/exams/` | List or create examinations |
+| GET/PUT/PATCH/DELETE | `/api/exams/{id}/` | Exam details and maintenance |
+| GET/POST | `/api/exams/subjects/` | List or schedule exam subjects |
+| GET/PUT/PATCH/DELETE | `/api/exams/subjects/{id}/` | Exam subject schedule details |
+| GET/POST | `/api/exams/results/` | View or enter student marks |
+| GET/PUT/PATCH/DELETE | `/api/exams/results/{id}/` | Result details and permitted updates |
+| GET | `/api/exams/{id}/report/` | Subject-wise pass/fail, average, highest and lowest marks |
+
+Exam subjects validate the exam date, subject-to-class assignment, maximum marks and pass marks. Result entry validates that the student has an active enrollment in the exam's class and academic year, prevents duplicate results, and rejects marks above the maximum. Percentage, grade, grade point and pass/fail status are calculated automatically.
+
+Grade scale: A+ (80–100, 5.00), A (70–79, 4.00), A- (60–69, 3.50), B (50–59, 3.00), C (40–49, 2.00), D (33–39, 1.00), F (below 33, 0.00). Pass/fail is determined by the subject's configured pass mark.
+
 ## Local checks and tests
 
 From the repository root:
@@ -172,7 +205,7 @@ From the repository root:
 ```bash
 python backend/manage.py check
 python backend/manage.py makemigrations --check --dry-run
-python backend/manage.py test apps.accounts apps.students apps.teachers apps.academics apps.attendance apps.fees
+python backend/manage.py test apps.accounts apps.students apps.teachers apps.academics apps.attendance apps.fees apps.examinations
 ```
 
 Configure a reachable PostgreSQL database in `.env` before running these commands. A GitHub Actions workflow also runs the checks and tests against PostgreSQL on pushes and pull requests.
@@ -189,6 +222,8 @@ Configure a reachable PostgreSQL database in `.env` before running these command
 - [x] Academic year, class, section and subject models and CRUD APIs
 - [x] Attendance model, migration, admin, CRUD API and access-control tests
 - [x] Fee management models, migrations, payment APIs, reports and access-control tests
+- [x] Student enrollment by academic year and section, with capacity and roll-number validation
+- [x] Examination schedules, subject schedules, marks entry, grade calculation, result reports and access-control tests
 - [ ] Local PostgreSQL runtime verification
 - [ ] Frontend-to-backend API integration
 
