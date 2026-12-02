@@ -144,6 +144,26 @@ Attendance statuses: `present`, `absent`, `late`, and `excused`. Each record lin
 
 Teachers can only record or update attendance and view reports for sections where they are assigned as class teacher. Students can only view their own attendance records. Daily reports return total, present, absent, late and excused counts.
 
+
+
+## Fee Management API
+
+All endpoints require JWT authentication. Administrators and Accountants can manage fee structures and invoices and record payments. Teachers can read fee structures. Students can read active fee structures and only their own invoices and payment history.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET/POST | `/api/fees/structures/` | List/create class and academic-year fee structures |
+| GET/PUT/PATCH/DELETE | `/api/fees/structures/{id}/` | Fee structure details and maintenance |
+| GET/POST | `/api/fees/invoices/` | List or generate student invoices |
+| GET/PUT/PATCH | `/api/fees/invoices/{id}/` | Invoice details and permitted updates |
+| GET/POST | `/api/fees/payments/` | Payment history and payment recording |
+| GET | `/api/fees/payments/{id}/` | Payment receipt details |
+| GET | `/api/fees/reports/summary/?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD` | Collection, invoiced amount, outstanding balance and monthly collection summary |
+
+Fee structures support monthly tuition, admission, examination, transport and other fees. Monthly fee structures require a due day from 1 to 28. Invoice generation snapshots the structure amount, uses the first day of the billing month, and prevents duplicate invoices for the same student, fee structure and month. Payments support cash, bank transfer, mobile banking, card and other methods. Partial payments are supported, overpayments are rejected, and each successful payment receives a unique receipt number. Payment records are read-only after creation; invoice financial details cannot be changed after a payment has been recorded.
+
+Invoice status is calculated as `unpaid`, `partial`, `overdue` or `paid`. List filters include `?student={id}`, `?billing_month=YYYY-MM-DD`, `?fee_structure={id}` and `?status=paid|partial|overdue|unpaid`. Payment history can be filtered by `?invoice={id}`.
+
 ## Local checks and tests
 
 From the repository root:
