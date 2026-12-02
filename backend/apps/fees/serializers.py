@@ -25,8 +25,13 @@ class FeeStructureSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         fee_type = attrs.get("fee_type", getattr(self.instance, "fee_type", FeeStructure.FeeType.MONTHLY))
         due_day = attrs.get("due_day", getattr(self.instance, "due_day", None))
+        amount = attrs.get("amount", getattr(self.instance, "amount", None))
+        if amount is not None and amount <= Decimal("0.00"):
+            raise serializers.ValidationError({"amount": "Fee amount must be greater than zero."})
         if fee_type == FeeStructure.FeeType.MONTHLY and due_day is None:
             raise serializers.ValidationError({"due_day": "A due day is required for monthly fees."})
+        if fee_type == FeeStructure.FeeType.MONTHLY and due_day is not None and not 1 <= due_day <= 28:
+            raise serializers.ValidationError({"due_day": "Due day must be between 1 and 28."})
         if fee_type != FeeStructure.FeeType.MONTHLY and due_day is not None:
             raise serializers.ValidationError({"due_day": "Due day is only used for monthly fee structures."})
         return attrs
@@ -59,6 +64,9 @@ class FeeInvoiceSerializer(serializers.ModelSerializer):
             protected_fields = ("student", "fee_structure", "billing_month", "amount_due")
             if any(field in attrs and attrs[field] != getattr(self.instance, field) for field in protected_fields):
                 raise serializers.ValidationError("Invoice financial details cannot be changed after a payment has been recorded.")
+        amount_due = attrs.get("amount_due", getattr(self.instance, "amount_due", None))
+        if amount_due is not None and amount_due <= Decimal("0.00"):
+            raise serializers.ValidationError({"amount_due": "Invoice amount must be greater than zero."})
         if student and student.status != Student.Status.ACTIVE:
             raise serializers.ValidationError({"student": "Invoices can only be generated for active students."})
         if billing_month and billing_month.day != 1:
