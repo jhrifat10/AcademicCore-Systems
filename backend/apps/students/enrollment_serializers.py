@@ -31,6 +31,18 @@ class StudentEnrollmentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"student": "Only active students can be enrolled."})
         if section and academic_year and section.academic_year_id != academic_year.id:
             raise serializers.ValidationError({"academic_year": "Academic year must match the selected section."})
+        if student and academic_year:
+            duplicate = StudentEnrollment.objects.filter(student=student, academic_year=academic_year)
+            if self.instance:
+                duplicate = duplicate.exclude(pk=self.instance.pk)
+            if duplicate.exists():
+                raise serializers.ValidationError({"student": "This student is already enrolled for the selected academic year."})
+        if section and roll_number:
+            duplicate_roll = StudentEnrollment.objects.filter(section=section, roll_number=roll_number)
+            if self.instance:
+                duplicate_roll = duplicate_roll.exclude(pk=self.instance.pk)
+            if duplicate_roll.exists():
+                raise serializers.ValidationError({"roll_number": "This roll number is already used in the selected section."})
         if section and roll_number and section.capacity:
             enrolled_count = section.student_enrollments.exclude(pk=getattr(self.instance, "pk", None)).filter(status="active").count()
             if enrolled_count >= section.capacity:
