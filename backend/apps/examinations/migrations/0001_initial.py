@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
     initial = True
     dependencies = [
         ("academics", "0001_initial"),
-        ("students", "0001_initial"),
+        ("students", "0002_studentenrollment"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
     operations = [
