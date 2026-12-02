@@ -271,6 +271,48 @@ function initLoginForm() {
   });
 }
 
+function dashboardEscape(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g,function(char) {
+    const map={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+    return map[char];
+  });
+}
+function dashboardMoney(value) {
+  return new Intl.NumberFormat('en-BD',{style:'currency',currency:'BDT',maximumFractionDigits:2}).format(Number(value || 0));
+}
+function dashboardMetric(icon,style,label,value) {
+  return '<div class="col-6 col-xl-3"><div class="glass-card hover-lift stat-card h-100">' +
+    '<div class="stat-icon '+style+'"><i class="fa-solid '+icon+'"></i></div><div><div class="stat-value">' +
+    dashboardEscape(value == null ? 0 : value)+'</div><div class="stat-label">'+dashboardEscape(label)+'</div></div></div></div>';
+}
+function dashboardFinance(finance) {
+  finance=finance || {};
+  return '<div class="d-flex justify-content-between py-2 border-bottom"><span class="text-soft">Collected this month</span><strong>'+
+    dashboardMoney(finance.collected_this_month)+'</strong></div><div class="d-flex justify-content-between py-2 border-bottom">'+
+    '<span class="text-soft">Outstanding balance</span><strong>'+dashboardMoney(finance.outstanding_balance)+
+    '</strong></div><div class="d-flex justify-content-between py-2"><span class="text-soft">Unpaid invoices</span><strong>'+
+    Number(finance.unpaid_invoice_count || 0).toLocaleString()+'</strong></div>';
+}
+function dashboardAttendance(target,attendance) {
+  attendance=attendance || {};
+  const rate=Number(attendance.attendance_rate || 0);
+  target.innerHTML='<div class="d-flex justify-content-between mb-2"><span>Attendance rate</span><strong>'+rate.toFixed(1)+
+    '%</strong></div><div class="progress mb-3" style="height:10px"><div class="progress-bar" style="width:'+
+    Math.min(100,Math.max(0,rate))+'%;background:var(--teal)"></div></div><div class="row g-2 text-center">'+
+    [['present','Present'],['absent','Absent'],['late','Late'],['excused','Excused']].map(function(item) {
+      return '<div class="col-3"><div class="fw-bold">'+Number(attendance[item[0]] || 0)+
+        '</div><div class="small text-mute">'+item[1]+'</div></div>';
+    }).join('')+'</div><div class="small text-mute mt-3">Based on '+Number(attendance.total || 0)+' attendance record(s).</div>';
+}
+function dashboardExams(target,exams) {
+  if(!exams || !exams.length) { target.innerHTML='<div class="text-soft small">No upcoming scheduled exams.</div>'; return; }
+  target.innerHTML=exams.map(function(exam) {
+    return '<div class="activity-row"><div class="activity-icon icon-2"><i class="fa-solid fa-book-open"></i></div><div>'+
+      '<div class="fw-semibold">'+dashboardEscape(exam.name)+'</div><div class="small text-mute">'+
+      dashboardEscape(exam.school_class)+' · '+dashboardEscape(exam.exam_type)+'</div><div class="small text-mute">'+
+      dashboardEscape(exam.start_date)+' – '+dashboardEscape(exam.end_date)+'</div></div></div>';
+  }).join('');
+}
 function renderDashboard(data,user) {
   const role=data.role;
   const overview=data.overview || {};
