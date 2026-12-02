@@ -47,4 +47,15 @@ class AttendanceSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({
                     "section": "Teachers can only manage attendance for their assigned sections."
                 })
+
+        if student and section and attendance_date:
+            duplicate_records = Attendance.objects.filter(
+                student=student, section=section, attendance_date=attendance_date,
+            )
+            if instance:
+                duplicate_records = duplicate_records.exclude(pk=instance.pk)
+            if duplicate_records.exists():
+                raise serializers.ValidationError(
+                    "Attendance has already been recorded for this student, section and date."
+                )
         return attrs
