@@ -2,13 +2,13 @@ from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
 
-
 def health_check(request):
     return JsonResponse({"status": "ok", "service": "AcademicCore Systems API"})
-
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health/", health_check, name="health-check"),
     path("api/auth/", include("apps.accounts.urls")),
+    path("api/students/", include("apps.students.urls")),
+    path("api/teachers/", include("apps.teachers.urls")),
 ]

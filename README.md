@@ -20,10 +20,13 @@ AcademicCore-Systems/
 ├── backend/
 │   ├── config/               # Django project settings and URLs
 │   ├── apps/accounts/        # Users, JWT authentication and role permissions
-│   ├── apps/                 # Future school-domain apps
+│   ├── apps/students/        # Student records, CRUD API and access rules
+│   ├── apps/teachers/        # Teacher records, CRUD API and access rules
+│   ├── apps/                 # Future academic, attendance and fee apps
 │   ├── manage.py
 │   └── requirements.txt
 ├── docs/
+├── .github/workflows/        # Automated backend checks
 ├── .env.example
 ├── .gitignore
 └── README.md
@@ -54,8 +57,6 @@ Requirements: Python 3.11+ and PostgreSQL.
 
 ## Authentication API
 
-All API endpoints except the health check and token endpoints require a valid JWT by default.
-
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | GET | `/api/health/` | API health check |
@@ -76,41 +77,67 @@ User roles: `super_admin`, `admin`, `teacher`, `student`, and `accountant`. Publ
 
 ## Role-based access control
 
-Reusable DRF permission classes are available in `apps.accounts.permissions`:
+Reusable DRF permission classes are available in `apps.accounts.permissions`: `IsSuperAdmin`, `IsAdminOrSuperAdmin`, `IsTeacher`, `IsStudent`, `IsAccountant`, and `IsSchoolStaff`.
 
-| Permission class | Allowed role(s) |
-| --- | --- |
-| `IsSuperAdmin` | Super Admin |
-| `IsAdminOrSuperAdmin` | Admin, Super Admin |
-| `IsTeacher` | Teacher |
-| `IsStudent` | Student |
-| `IsAccountant` | Accountant |
-| `IsSchoolStaff` | Admin, Super Admin, Teacher, Accountant |
+The student and teacher APIs additionally enforce object-level access:
 
-Django superusers bypass these role checks. Apply the appropriate permission to each API view, for example:
+- Admin and Super Admin: full create, read, update and delete access.
+- Teacher: read student records; read only their own teacher profile.
+- Student: read only their own student record.
+- Other roles: no access to these APIs.
 
-```python
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.views import APIView
+## Student API
 
-from apps.accounts.permissions import IsAdminOrSuperAdmin
+All endpoints require JWT authentication.
 
+| Method | Endpoint | Access |
+| --- | --- | --- |
+| GET | `/api/students/` | Admin, Teacher (all); Student (own record only) |
+| POST | `/api/students/` | Admin |
+| GET | `/api/students/{id}/` | Admin, Teacher; Student (own record only) |
+| PUT/PATCH | `/api/students/{id}/` | Admin |
+| DELETE | `/api/students/{id}/` | Admin |
 
-class ExampleAdminView(APIView):
-    permission_classes = [IsAuthenticated, IsAdminOrSuperAdmin]
+Student fields: optional linked account, unique admission number, date of birth, gender, guardian details, address, admission date and status. The linked account must have the Student role.
+
+## Teacher API
+
+All endpoints require JWT authentication.
+
+| Method | Endpoint | Access |
+| --- | --- | --- |
+| GET | `/api/teachers/` | Admin (all); Teacher (own record only) |
+| POST | `/api/teachers/` | Admin |
+| GET | `/api/teachers/{id}/` | Admin; Teacher (own record only) |
+| PUT/PATCH | `/api/teachers/{id}/` | Admin |
+| DELETE | `/api/teachers/{id}/` | Admin |
+
+Teacher fields: optional linked account, unique employee ID, designation, qualification, phone, hire date, employment status and address. The linked account must have the Teacher role.
+
+## Local checks and tests
+
+From the repository root:
+
+```bash
+python backend/manage.py check
+python backend/manage.py makemigrations --check --dry-run
+python backend/manage.py test apps.accounts apps.students apps.teachers
 ```
 
-These permission classes are reusable building blocks. They do not automatically protect future endpoints; each endpoint must explicitly select the appropriate permission class. Object-level rules (such as a student accessing only their own records) will be added with the related domain APIs.
+Configure a reachable PostgreSQL database in `.env` before running these commands. A GitHub Actions workflow also runs the checks and tests against PostgreSQL on pushes and pull requests.
 
 ## Current implementation status
 
 - [x] Frontend/backend project structure
 - [x] Custom email-based user model and initial migration
-- [x] Role field and Django Admin user management
-- [x] JWT obtain/refresh endpoints and authenticated profile endpoint
-- [x] Reusable role-based permission classes and permission tests
-- [ ] School-domain models and role-protected CRUD APIs
-- [ ] PostgreSQL migration and runtime verification
+- [x] JWT authentication and authenticated profile endpoint
+- [x] Reusable role-based permission classes
+- [x] Student and Teacher models, migrations, Django Admin and CRUD APIs
+- [x] Object-level access restrictions and API tests
+- [x] PostgreSQL-backed GitHub Actions test workflow
+- [ ] Academic year, class, section and subject models
+- [ ] Attendance and fee management models/APIs
+- [ ] Local PostgreSQL runtime verification
 - [ ] Frontend-to-backend API integration
 
 ## Security
