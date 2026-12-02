@@ -22,7 +22,7 @@ AcademicCore-Systems/
 │   ├── apps/accounts/        # Users, JWT authentication and role permissions
 │   ├── apps/students/        # Student records, CRUD API and access rules
 │   ├── apps/teachers/        # Teacher records, CRUD API and access rules
-│   ├── apps/                 # Future academic, attendance and fee apps
+│   ├── apps/                 # Additional domain apps
 │   ├── manage.py
 │   └── requirements.txt
 ├── docs/
@@ -131,6 +131,19 @@ All endpoints require JWT authentication. Authenticated users can read academic 
 
 An academic year is unique and only one year can be marked current. A section belongs to one class and one academic year, has a capacity and can be assigned a class teacher. Subjects can be linked to multiple classes and teachers.
 
+## Attendance API
+
+All endpoints require JWT authentication.
+
+| Method | Endpoint | Access |
+| --- | --- | --- |
+| GET/POST | `/api/attendance/` | Admin manages all; Teacher manages assigned sections; Student reads own records |
+| GET/PUT/PATCH/DELETE | `/api/attendance/{id}/` | Admin; assigned Teacher; Student read-only for own record |
+
+Attendance statuses: `present`, `absent`, `late`, and `excused`. Each record links a student to a section and date, records the marking user, and prevents duplicate entries for the same student, section, and day. Attendance dates must fall within the section's academic year. List filters support `?section={id}`, `?date=YYYY-MM-DD`, and (for administrators) `?student={id}`.
+
+Teachers can only record or update attendance for sections where they are assigned as class teacher. Students can only view their own attendance records.
+
 ## Local checks and tests
 
 From the repository root:
@@ -138,7 +151,7 @@ From the repository root:
 ```bash
 python backend/manage.py check
 python backend/manage.py makemigrations --check --dry-run
-python backend/manage.py test apps.accounts apps.students apps.teachers apps.academics
+python backend/manage.py test apps.accounts apps.students apps.teachers apps.academics apps.attendance
 ```
 
 Configure a reachable PostgreSQL database in `.env` before running these commands. A GitHub Actions workflow also runs the checks and tests against PostgreSQL on pushes and pull requests.
@@ -153,7 +166,7 @@ Configure a reachable PostgreSQL database in `.env` before running these command
 - [x] Object-level access restrictions and API tests
 - [x] PostgreSQL-backed GitHub Actions test workflow
 - [x] Academic year, class, section and subject models and CRUD APIs
-- [ ] Attendance and fee management models/APIs
+- [x] Attendance model, migration, admin, CRUD API and access-control tests\n- [ ] Fee management models/APIs
 - [ ] Local PostgreSQL runtime verification
 - [ ] Frontend-to-backend API integration
 
