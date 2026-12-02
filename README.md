@@ -17,9 +17,10 @@ AcademicCore-Systems/
 │   └── assets/
 │       ├── css/style.css
 │       └── js/app.js
-├── backend/                  # Django API
-│   ├── config/
-│   ├── apps/
+├── backend/
+│   ├── config/               # Django project settings and URLs
+│   ├── apps/accounts/        # Custom user model and authentication API
+│   ├── apps/                 # Future school-domain apps
 │   ├── manage.py
 │   └── requirements.txt
 ├── docs/
@@ -33,7 +34,7 @@ AcademicCore-Systems/
 - Frontend: HTML5, CSS3, JavaScript (ES6), Bootstrap 5 and existing CDN libraries.
 - Backend: Python, Django, Django REST Framework.
 - Database: PostgreSQL (environment-configured).
-- Authentication: JWT via Simple JWT.
+- Authentication: email-based custom user model and JWT via Simple JWT.
 
 ## Frontend
 
@@ -47,10 +48,42 @@ Requirements: Python 3.11+ and PostgreSQL.
 2. Install dependencies: `pip install -r backend/requirements.txt`.
 3. Copy `.env.example` to `.env` and configure database credentials.
 4. From the repository root run: `python backend/manage.py check`.
-5. Run migrations and start the API after database configuration: `python backend/manage.py migrate` then `python backend/manage.py runserver`.
+5. Apply database migrations: `python backend/manage.py migrate`.
+6. Create the first administrator: `python backend/manage.py createsuperuser`.
+7. Start the API: `python backend/manage.py runserver`.
 
-The backend is an initial scaffold. Domain models, API endpoints, JWT login flow, and frontend integration have not yet been implemented.
+## Authentication API
+
+All API endpoints except the health check and token endpoints require a valid JWT by default.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/health/` | API health check |
+| POST | `/api/auth/token/` | Obtain access and refresh tokens using email and password |
+| POST | `/api/auth/token/refresh/` | Refresh an access token |
+| GET | `/api/auth/me/` | Return the authenticated user's profile |
+
+Example token request:
+
+```json
+{
+  "email": "admin@example.com",
+  "password": "your-password"
+}
+```
+
+User roles currently defined: `super_admin`, `admin`, `teacher`, `student`, and `accountant`. Public self-registration is intentionally not enabled; user accounts should currently be created by an administrator.
+
+## Current implementation status
+
+- [x] Frontend/backend project structure
+- [x] Custom email-based user model and initial migration
+- [x] Role field and Django Admin user management
+- [x] JWT obtain/refresh endpoints and authenticated profile endpoint
+- [ ] Role-specific API permissions and school-domain models
+- [ ] PostgreSQL migration and runtime verification
+- [ ] Frontend-to-backend API integration
 
 ## Security
 
-Never commit `.env`, database credentials, secret keys, or production data. Use `.env.example` only for placeholder configuration.
+Never commit `.env`, database credentials, secret keys, or production data. Use `.env.example` only for placeholder configuration. Change the development secret key before deployment.
