@@ -1,0 +1,103 @@
+from decimal import Decimal
+
+from rest_framework import serializers
+
+from apps.students.models import Student
+from .models import Exam, ExamSubject, ExamResult
+
+
+class ExamSerializer(serializers.ModelSerializer):
+    academic_year_name = serializers.CharField(source="academic_year.name", read_only=True)
+    class_name = serializers.CharField(source="school_class.name", read_only=True)
+    created_by_email = serializers.EmailField(source="created_by.email", read_only=True, default="")
+
+    class Meta:
+        model = Exam
+        fields = (
+            "id", "name", "exam_type", "academic_year", "academic_year_name",
+            "school_class", "class_name", "start_date", "end_date", "status",
+            "description", "created_by", "created_by_email", "created_at", "updated_at",
+        )
+        read_only_fields = ("id", "created_by", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        start_date = attrs.get("start_date", getattr(self.instance, "start_date", None))
+        end_date = attrs.get("end_date", getattr(self.instance, "end_date", None))
+        academic_year = attrs.get("academic_year", getattr(self.instance, "academic_year", None))
+        if start_date and end_date and end_date < start_date:
+            raise serializers.ValidationError({"end_date": "Exam end date cannot be before its start date."})
+        if academic_year and start_date and end_date:
+            if start_date < academic_year.start_date or end_date > academic_year.end_date:
+                raise serializers.ValidationError("Exam dates must fall within the selected academic year.")
+        return attrs
+
+
+class ExamSubjectSerializer(serializers.ModelSerializer):
+    subject_name = serializers.CharField(source="subject.name", read_only=True)
+    subject_code = serializers.CharField(source="subject.code", read_only=True)
+    exam_name = serializers.CharField(source="exam.name", read_only=True)
+
+    class Meta:
+        model = ExamSubject
+        fields = (
+            "id", "exam", "exam_name", "subject", "subject_name", "subject_code",
+            "exam_date", "start_time", "end_time", "room", "max_marks", "pass_marks",
+        )
+
+    def validate(self, attrs):
+        exam = attrs.get("exam", getattr(self.instance, "exam", None))
+        subject = attrs.get("subject", getattr(self.instance, "subject", None))
+        exam_date = attrs.get("exam_date", getattr(self.instance, "exam_date", None))
+        max_marks = attrs.get("max_marks", getattr(self.instance, "max_marks", Decimal("100.00")))
+        pass_marks = attrs.get("pass_marks", getattr(self.instance, "pass_marks", Decimal("33.00")))
+        if max_marks <= 0:
+            raise serializers.ValidationError({"max_marks": "Maximum marks must be greater than zero."})
+        if pass_marks < 0 or pass_marks > max_marks:
+            raise serializers.ValidationError({"pass_marks": "Pass marks must be between zero and maximum marks."})
+        if exam and exam_date and not exam.start_date <= exam_date <= exam.end_date:
+            raise serializers.ValidationError({"exam_date": "Subject exam date must fall within the exam schedule."})
+        if exam and subject and subject.classes.exists() and not subject.classes.filter(pk=exam.school_class_id).exists():
+            raise serializers.ValidationError({"subject": "This subject is not assigned to the exam's class."})
+        return attrs
+
+
+class ExamResultSerializer(serializers.ModelSerializer):
+    student_name = serializers.CharField(source="student.user.full_name", read_only=True, default="")
+    admission_number = serializers.CharField(source="student.admission_number", read_only=True)
+    exam_name = serializers.CharField(source="exam_subject.exam.name", read_only=True)
+    subject_name = serializers.CharField(source="exam_subject.subject.name", read_only=True)
+    max_marks = serializers.DecimalField(source="exam_subject.max_marks", max_digits=7, decimal_places=2, read_only=True)
+    pass_marks = serializers.DecimalField(source="exam_subject.pass_marks", max_digits=7, decimal_places=2, read_only=True)
+    percentage = serializers.DecimalField(max_digits=7, decimal_places=2, read_only=True)
+    grade = serializers.CharField(read_only=True)
+    grade_point = serializers.DecimalField(max_digits=3, decimal_places=2, read_only=True)
+    is_passed = serializers.BooleanField(read_only=True)
+    entered_by_email = serializers.EmailField(source="entered_by.email", read_only=True, default="")
+
+    class Meta:
+        model = ExamResult
+        fields = (
+            "id", "exam_subject", "exam_name", "subject_name", "student",
+            "student_name", "admission_number", "marks_obtained", "max_marks",
+            "pass_marks", "percentage", "grade", "grade_point", "is_passed",
+            "remarks", "entered_by", "entered_by_email", "created_at", "updated_at",
+        )
+        read_only_fields = ("id", "entered_by", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        exam_subject = attrs.get("exam_subject", getattr(self.instance, "exam_subject", None))
+        student = attrs.get("student", getattr(self.instance, "student", None))
+        marks = attrs.get("marks_obtained", getattr(self.instance, "marks_obtained", None))
+        if student and student.status != Student.Status.ACTIVE:
+            raise serializers.ValidationError({"student": "Results can only be entered for active students."})
+        if exam_subject and marks is not None and (marks < 0 or marks > exam_subject.max_marks):
+            raise serializers.ValidationError({"marks_obtained": f"Marks must be between 0 and {exam_subject.max_marks}."})
+        return attrs
+
+    def create(self, validated_data):
+        validated_data["entered_by"] = self.context["request"].user
+        return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        validated_data["entered_by"] = self.context["request"].user
+        return super().update(instance, validated_data)
