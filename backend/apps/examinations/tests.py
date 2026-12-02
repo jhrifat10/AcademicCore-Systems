@@ -4,8 +4,8 @@ from decimal import Decimal
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
-from apps.academics.models import AcademicYear, SchoolClass, Subject
-from apps.students.models import Student
+from apps.academics.models import AcademicYear, SchoolClass, Section, Subject
+from apps.students.models import Student, StudentEnrollment
 from apps.teachers.models import Teacher
 from .models import Exam, ExamSubject, ExamResult
 
@@ -24,6 +24,16 @@ class ExaminationManagementApiTests(APITestCase):
         self.subject = Subject.objects.create(name="Exam Mathematics", code="EX-MATH")
         self.subject.classes.add(self.school_class)
         self.subject.teachers.add(self.teacher)
+        self.section = Section.objects.create(
+            school_class=self.school_class, academic_year=self.year,
+            name="A", capacity=40, class_teacher=self.teacher,
+        )
+        StudentEnrollment.objects.create(
+            student=self.student, academic_year=self.year, section=self.section, roll_number=1,
+        )
+        StudentEnrollment.objects.create(
+            student=self.other_student, academic_year=self.year, section=self.section, roll_number=2,
+        )
         self.exam = Exam.objects.create(
             name="Annual Examination", exam_type=Exam.ExamType.FINAL,
             academic_year=self.year, school_class=self.school_class,
@@ -94,6 +104,15 @@ class ExaminationManagementApiTests(APITestCase):
             "exam_subject": self.exam_subject.id, "student": self.other_student.id, "marks_obtained": "75.00",
         }, format="json")
         self.assertEqual(response.status_code, 403)
+
+    def test_student_without_enrollment_in_exam_class_cannot_receive_result(self):
+        unassigned_user = User.objects.create_user(email="unassigned-exam-student@example.com", password="StrongPass123!", role=User.Role.STUDENT)
+        unassigned = Student.objects.create(user=unassigned_user, admission_number="EX-S-003")
+        self.client.force_authenticate(self.teacher_user)
+        response = self.client.post("/api/exams/results/", {
+            "exam_subject": self.exam_subject.id, "student": unassigned.id, "marks_obtained": "75.00",
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
 
     def test_marks_cannot_exceed_maximum(self):
         self.client.force_authenticate(self.teacher_user)
