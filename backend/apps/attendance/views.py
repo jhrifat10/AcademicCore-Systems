@@ -65,3 +65,47 @@ class AttendanceDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def perform_update(self, serializer):
         serializer.save(marked_by=self.request.user)
+
+from django.shortcuts import get_object_or_404
+from django.utils.dateparse import parse_date
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.academics.models import Section
+
+
+class AttendanceReportView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        user = request.user
+        if not (user.is_superuser or user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN, User.Role.TEACHER)):
+            return Response({"detail": "You do not have permission to view attendance reports."}, status=403)
+
+        report_date = parse_date(request.query_params.get("date", ""))
+        if not report_date:
+            return Response({"date": "Provide a valid date in YYYY-MM-DD format."}, status=400)
+
+        section_id = request.query_params.get("section")
+        if not section_id:
+            return Response({"section": "This query parameter is required."}, status=400)
+
+        sections = Section.objects.select_related("class_teacher", "school_class", "academic_year")
+        if user.role == User.Role.TEACHER and not user.is_superuser:
+            teacher = getattr(user, "teacher_record", None)
+            sections = sections.filter(class_teacher=teacher) if teacher else sections.none()
+        section = get_object_or_404(sections, pk=section_id)
+
+        records = Attendance.objects.filter(section=section, attendance_date=report_date)
+        summary = {
+            "date": report_date.isoformat(),
+            "section_id": section.id,
+            "section": str(section),
+            "total": records.count(),
+            "present": records.filter(status=Attendance.Status.PRESENT).count(),
+            "absent": records.filter(status=Attendance.Status.ABSENT).count(),
+            "late": records.filter(status=Attendance.Status.LATE).count(),
+            "excused": records.filter(status=Attendance.Status.EXCUSED).count(),
+        }
+        return Response(summary)
