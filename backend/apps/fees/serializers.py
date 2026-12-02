@@ -37,7 +37,8 @@ class FeeInvoiceSerializer(serializers.ModelSerializer):
     admission_number = serializers.CharField(source="student.admission_number", read_only=True)
     fee_title = serializers.CharField(source="fee_structure.title", read_only=True)
     fee_type = serializers.CharField(source="fee_structure.fee_type", read_only=True)
-    amount_due = serializers.DecimalField(max_digits=10, decimal_places=2, required=False)\n    total_paid = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    amount_due = serializers.DecimalField(max_digits=10, decimal_places=2, required=False)
+    total_paid = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     balance_due = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     status = serializers.CharField(read_only=True)
 
@@ -54,7 +55,11 @@ class FeeInvoiceSerializer(serializers.ModelSerializer):
         student = attrs.get("student", getattr(self.instance, "student", None))
         fee_structure = attrs.get("fee_structure", getattr(self.instance, "fee_structure", None))
         billing_month = attrs.get("billing_month", getattr(self.instance, "billing_month", None))
-        if self.instance and self.instance.payments.exists():\n            protected_fields = ("student", "fee_structure", "billing_month", "amount_due")\n            if any(field in attrs and attrs[field] != getattr(self.instance, field) for field in protected_fields):\n                raise serializers.ValidationError("Invoice financial details cannot be changed after a payment has been recorded.")\n        if student and student.status != Student.Status.ACTIVE:
+        if self.instance and self.instance.payments.exists():
+            protected_fields = ("student", "fee_structure", "billing_month", "amount_due")
+            if any(field in attrs and attrs[field] != getattr(self.instance, field) for field in protected_fields):
+                raise serializers.ValidationError("Invoice financial details cannot be changed after a payment has been recorded.")
+        if student and student.status != Student.Status.ACTIVE:
             raise serializers.ValidationError({"student": "Invoices can only be generated for active students."})
         if billing_month and billing_month.day != 1:
             raise serializers.ValidationError({"billing_month": "Use the first day of the billing month, e.g. 2026-12-01."})
