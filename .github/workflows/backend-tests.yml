@@ -42,6 +42,8 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - name: Install dependencies
         run: pip install -r backend/requirements.txt
+      - name: Check frontend JavaScript syntax
+        run: node --check frontend/assets/js/app.js
       - name: Check Django configuration
         run: python backend/manage.py check
       - name: Check migration consistency
