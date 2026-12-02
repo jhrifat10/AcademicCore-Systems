@@ -1,11 +1,11 @@
-# EduCore Lite — School Management System (Simple Version)
+# AcademicCore Systems — School Management System
 
 A modern, responsive School Management dashboard built with **only frontend technologies** — no backend, no build tools, no frameworks. Just open `index.html` or use VS Code Live Server.
 
 ## 📁 Folder structure (exactly as required — no extra files)
 
 ```
-school-management/
+AcademicCore-Systems/
 ├── index.html          → redirects to login.html
 ├── login.html
 ├── dashboard.html
@@ -31,7 +31,7 @@ Double-click `index.html` (or `login.html`) — it opens in your browser.
 
 **Option B — VS Code Live Server (recommended):**
 1. Install the "Live Server" extension in VS Code.
-2. Open this `school-management` folder in VS Code (`File → Open Folder`) — make sure this is the folder you open, not a parent folder containing it.
+2. Open this `AcademicCore-Systems` folder in VS Code (`File → Open Folder`) — make sure this is the folder you open, not a parent folder containing it.
 3. Right-click `login.html` → **Open with Live Server**.
 
 ## 🧱 Tech stack (CDN only, no npm install needed)
