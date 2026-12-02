@@ -32,9 +32,6 @@ class Student(models.Model):
         return self.admission_number
 
 
-from apps.academics.models import AcademicYear, Section
-
-
 class StudentEnrollment(models.Model):
     class Status(models.TextChoices):
         ACTIVE = "active", "Active"
@@ -42,8 +39,8 @@ class StudentEnrollment(models.Model):
         TRANSFERRED = "transferred", "Transferred"
 
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="enrollments")
-    academic_year = models.ForeignKey(AcademicYear, on_delete=models.PROTECT, related_name="student_enrollments")
-    section = models.ForeignKey(Section, on_delete=models.PROTECT, related_name="student_enrollments")
+    academic_year = models.ForeignKey("academics.AcademicYear", on_delete=models.PROTECT, related_name="student_enrollments")
+    section = models.ForeignKey("academics.Section", on_delete=models.PROTECT, related_name="student_enrollments")
     roll_number = models.PositiveSmallIntegerField()
     enrollment_date = models.DateField(default=timezone.localdate)
     status = models.CharField(max_length=15, choices=Status.choices, default=Status.ACTIVE)
