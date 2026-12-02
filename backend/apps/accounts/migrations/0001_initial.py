@@ -1,6 +1,6 @@
+import apps.accounts.models
 import django.utils.timezone
 from django.db import migrations, models
-import django.contrib.auth.models
 
 
 class Migration(migrations.Migration):
@@ -34,7 +34,7 @@ class Migration(migrations.Migration):
                 "ordering": ["email"],
             },
             managers=[
-                ("objects", django.contrib.auth.models.UserManager()),
+                ("objects", apps.accounts.models.UserManager()),
             ],
         ),
     ]

@@ -1,6 +1,7 @@
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import AccessToken
 
 from .models import User
 
@@ -49,6 +50,8 @@ class AuthenticationApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("access", response.data)
         self.assertIn("refresh", response.data)
+        access_token = AccessToken(response.data["access"])
+        self.assertEqual(access_token["role"], User.Role.TEACHER)
 
     def test_current_user_requires_authentication(self):
         response = self.client.get(reverse("accounts:current-user"))
