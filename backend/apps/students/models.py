@@ -30,3 +30,43 @@ class Student(models.Model):
         if self.user:
             return f"{self.admission_number} - {self.user.full_name or self.user.email}"
         return self.admission_number
+
+
+from apps.academics.models import AcademicYear, Section
+
+
+class StudentEnrollment(models.Model):
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        COMPLETED = "completed", "Completed"
+        TRANSFERRED = "transferred", "Transferred"
+
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="enrollments")
+    academic_year = models.ForeignKey(AcademicYear, on_delete=models.PROTECT, related_name="student_enrollments")
+    section = models.ForeignKey(Section, on_delete=models.PROTECT, related_name="student_enrollments")
+    roll_number = models.PositiveSmallIntegerField()
+    enrollment_date = models.DateField(default=timezone.localdate)
+    status = models.CharField(max_length=15, choices=Status.choices, default=Status.ACTIVE)
+
+    class Meta:
+        ordering = ("section__school_class__display_order", "section__name", "roll_number")
+        constraints = [
+            models.UniqueConstraint(fields=("student", "academic_year"), name="unique_student_academic_year_enrollment"),
+            models.UniqueConstraint(fields=("section", "roll_number"), name="unique_section_roll_number"),
+            models.CheckConstraint(condition=models.Q(roll_number__gt=0), name="enrollment_roll_positive"),
+        ]
+        indexes = [models.Index(fields=("academic_year", "section", "status"), name="enrollment_year_section_idx")]
+
+    def clean(self):
+        super().clean()
+        from django.core.exceptions import ValidationError
+        if self.section_id and self.academic_year_id and self.section.academic_year_id != self.academic_year_id:
+            raise ValidationError({"academic_year": "Academic year must match the selected section."})
+        if self.student_id and self.student.status != Student.Status.ACTIVE:
+            raise ValidationError({"student": "Only active students can be enrolled."})
+        if self.enrollment_date and self.academic_year_id:
+            if not self.academic_year.start_date <= self.enrollment_date <= self.academic_year.end_date:
+                raise ValidationError({"enrollment_date": "Enrollment date must fall within the academic year."})
+
+    def __str__(self):
+        return f"{self.student} - {self.section} (Roll {self.roll_number})"
