@@ -1,0 +1,50 @@
+from rest_framework import serializers
+
+from apps.accounts.models import User
+from .models import Attendance
+
+
+class AttendanceSerializer(serializers.ModelSerializer):
+    student_name = serializers.CharField(source="student.user.full_name", read_only=True, default="")
+    admission_number = serializers.CharField(source="student.admission_number", read_only=True)
+    section_name = serializers.CharField(source="section.name", read_only=True)
+    class_name = serializers.CharField(source="section.school_class.name", read_only=True)
+    academic_year = serializers.CharField(source="section.academic_year.name", read_only=True)
+    marked_by_email = serializers.EmailField(source="marked_by.email", read_only=True, default="")
+
+    class Meta:
+        model = Attendance
+        fields = (
+            "id", "student", "student_name", "admission_number", "section",
+            "section_name", "class_name", "academic_year", "attendance_date",
+            "status", "notes", "marked_by", "marked_by_email", "created_at", "updated_at",
+        )
+        read_only_fields = (
+            "id", "student_name", "admission_number", "section_name", "class_name",
+            "academic_year", "marked_by", "marked_by_email", "created_at", "updated_at",
+        )
+
+    def validate(self, attrs):
+        instance = self.instance
+        student = attrs.get("student", getattr(instance, "student", None))
+        section = attrs.get("section", getattr(instance, "section", None))
+        attendance_date = attrs.get("attendance_date", getattr(instance, "attendance_date", None))
+        user = self.context["request"].user
+
+        if student and student.status != student.Status.ACTIVE:
+            raise serializers.ValidationError({"student": "Attendance can only be recorded for active students."})
+
+        if section and attendance_date:
+            year = section.academic_year
+            if not year.start_date <= attendance_date <= year.end_date:
+                raise serializers.ValidationError({
+                    "attendance_date": "Date must be within the selected section's academic year."
+                })
+
+        if user.role == User.Role.TEACHER and not user.is_superuser:
+            teacher = getattr(user, "teacher_record", None)
+            if not teacher or not section or section.class_teacher_id != teacher.id:
+                raise serializers.ValidationError({
+                    "section": "Teachers can only manage attendance for their assigned sections."
+                })
+        return attrs
