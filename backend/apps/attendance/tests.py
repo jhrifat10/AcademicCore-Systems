@@ -55,8 +55,8 @@ class AttendanceApiTests(APITestCase):
         self.client.force_authenticate(self.student_user)
         response = self.client.get("/api/attendance/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["student"], self.student.id)
+        self.assertEqual(len(response.data["results"]), 1)
+        self.assertEqual(response.data["results"][0]["student"], self.student.id)
 
     def test_student_cannot_create_attendance(self):
         self.client.force_authenticate(self.student_user)
@@ -71,7 +71,7 @@ class AttendanceApiTests(APITestCase):
         self.client.force_authenticate(self.admin)
         response = self.client.get("/api/attendance/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
+        self.assertEqual(len(response.data["results"]), 1)
 
     def test_teacher_cannot_mark_unassigned_section(self):
         other_user = User.objects.create_user(
