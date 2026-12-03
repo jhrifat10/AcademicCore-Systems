@@ -36,7 +36,7 @@ class AcademicApiPermissionTests(APITestCase):
         self.client.force_authenticate(self.student)
         response = self.client.get("/api/academics/classes/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
+        self.assertEqual(len(response.data["results"]), 1)
 
     def test_student_cannot_create_class(self):
         self.client.force_authenticate(self.student)
