@@ -128,13 +128,19 @@ class ExaminationManagementApiTests(APITestCase):
         }, format="json")
         self.assertEqual(response.status_code, 400)
 
-    def test_student_can_only_read_own_results(self):
+    def test_student_can_only_read_own_results_after_exam_is_published(self):
         ExamResult.objects.create(exam_subject=self.exam_subject, student=self.other_student, marks_obtained=Decimal("65.00"))
         self.client.force_authenticate(self.student_user)
-        response = self.client.get("/api/exams/results/")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["student"], self.student.id)
+        hidden = self.client.get("/api/exams/results/")
+        self.assertEqual(hidden.status_code, 200)
+        self.assertEqual(len(hidden.data), 0)
+
+        self.exam.results_published = True
+        self.exam.save(update_fields=["results_published"])
+        visible = self.client.get("/api/exams/results/")
+        self.assertEqual(visible.status_code, 200)
+        self.assertEqual(len(visible.data), 1)
+        self.assertEqual(visible.data[0]["student"], self.student.id)
 
     def test_student_cannot_enter_or_update_marks(self):
         self.client.force_authenticate(self.student_user)
