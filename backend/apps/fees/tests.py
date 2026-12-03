@@ -177,3 +177,21 @@ class FeeManagementApiTests(APITestCase):
         self.assertEqual(response.status_code, 201)
         payment = FeePayment.objects.get(pk=response.data["id"])
         self.assertIsNone(payment.transaction_reference)
+
+    def test_duplicate_transaction_reference_returns_validation_error(self):
+        FeePayment.objects.create(
+            invoice=self.invoice, amount=Decimal("100.00"),
+            transaction_reference="TXN-UNIQUE-001",
+        )
+        other_invoice = FeeInvoice.objects.create(
+            student=self.other_student, fee_structure=self.structure,
+            billing_month=date(2026, 11, 1), amount_due=Decimal("1500.00"),
+            due_date=date(2026, 11, 10),
+        )
+        self.client.force_authenticate(self.accountant)
+        response = self.client.post("/api/fees/payments/", {
+            "invoice": other_invoice.id,
+            "amount": "100.00",
+            "transaction_reference": "TXN-UNIQUE-001",
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
