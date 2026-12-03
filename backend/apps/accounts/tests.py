@@ -168,6 +168,41 @@ class AuthenticationApiTests(APITestCase):
         self.assertTrue(self.user.check_password(self.password))
 
 
+    def test_login_endpoint_throttles_repeated_attempts(self):
+        cache.clear()
+        url = reverse("accounts:token-obtain-pair")
+        for _ in range(5):
+            response = self.client.post(url, {"email": self.user.email, "password": "wrong-password"}, format="json")
+            self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        blocked = self.client.post(url, {"email": self.user.email, "password": "wrong-password"}, format="json")
+        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_password_reset_email_and_confirmation_work(self):
+        response = self.client.post(
+            reverse("accounts:password-reset-request"),
+            {"email": self.user.email},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 1)
+        reset_url = mail.outbox[0].body.splitlines()[2]
+        params = parse_qs(urlparse(reset_url).query)
+        confirm = self.client.post(
+            reverse("accounts:password-reset-confirm"),
+            {
+                "uid": params["uid"][0],
+                "token": params["token"][0],
+                "new_password": "New-reset-password-2026!",
+                "confirm_password": "New-reset-password-2026!",
+            },
+            format="json",
+        )
+        self.assertEqual(confirm.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("New-reset-password-2026!"))
+
+
 class RolePermissionTests(SimpleTestCase):
     def setUp(self):
         self.factory = APIRequestFactory()
@@ -217,36 +252,3 @@ class RolePermissionTests(SimpleTestCase):
         self.assertFalse(self.has_access(IsTeacher, "unknown"))
         self.assertFalse(self.has_access(IsTeacher, None))
 
-    def test_login_endpoint_throttles_repeated_attempts(self):
-        cache.clear()
-        url = reverse("accounts:token-obtain-pair")
-        for _ in range(5):
-            response = self.client.post(url, {"email": self.user.email, "password": "wrong-password"}, format="json")
-            self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-        blocked = self.client.post(url, {"email": self.user.email, "password": "wrong-password"}, format="json")
-        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
-
-    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-    def test_password_reset_email_and_confirmation_work(self):
-        response = self.client.post(
-            reverse("accounts:password-reset-request"),
-            {"email": self.user.email},
-            format="json",
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(mail.outbox), 1)
-        reset_url = mail.outbox[0].body.splitlines()[2]
-        params = parse_qs(urlparse(reset_url).query)
-        confirm = self.client.post(
-            reverse("accounts:password-reset-confirm"),
-            {
-                "uid": params["uid"][0],
-                "token": params["token"][0],
-                "new_password": "New-reset-password-2026!",
-                "confirm_password": "New-reset-password-2026!",
-            },
-            format="json",
-        )
-        self.assertEqual(confirm.status_code, status.HTTP_200_OK)
-        self.user.refresh_from_db()
-        self.assertTrue(self.user.check_password("New-reset-password-2026!"))
