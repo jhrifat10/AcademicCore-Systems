@@ -33,8 +33,8 @@ class StudentApiTests(APITestCase):
         self.client.force_authenticate(self.student_user)
         response = self.client.get(self.list_url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["admission_number"], self.student.admission_number)
+        self.assertEqual(len(response.data["results"]), 1)
+        self.assertEqual(response.data["results"][0]["admission_number"], self.student.admission_number)
         own = self.client.get(reverse("students:student-detail", args=[self.student.id]))
         other = self.client.get(reverse("students:student-detail", args=[self.other_student.id]))
         self.assertEqual(own.status_code, status.HTTP_200_OK)
@@ -97,8 +97,8 @@ class StudentEnrollmentApiTests(APITestCase):
         self.client.force_authenticate(self.student_user)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["student"], self.student.id)
+        self.assertEqual(len(response.data["results"]), 1)
+        self.assertEqual(response.data["results"][0]["student"], self.student.id)
 
     def test_student_cannot_create_enrollment(self):
         self.client.force_authenticate(self.student_user)
