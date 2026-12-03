@@ -785,12 +785,9 @@ function initExaminationsPage(){
   const sub=schedules.find(x=>String(x.id)===document.getElementById('resultExamSubject').value);
   if(!sub){setOptions('resultStudent',[],'Choose student',()=> '');return;}
   try{
-   const params='?academic_year='+encodeURIComponent(sub.academic_year||sub.exam_academic_year||exams.find(e=>e.id===sub.exam)?.academic_year)+'&status=active';
-   const data=getRows(await apiRequest('/api/students/enrollments/'+params));
-   const exam=exams.find(e=>e.id===sub.exam);
-   enrollments=data.filter(x=>!exam||x.class_name===exam.class_name);
-   setOptions('resultStudent',enrollments,'Choose student',x=>`<option value="${x.student}">${safe(x.admission_number)} — ${safe(x.student_name||'Student')}</option>`);
-  }catch(err){showToast('error',err.message);}
+   enrollments=getRows(await apiRequest('/api/exams/students/?exam_subject='+encodeURIComponent(sub.id)));
+   setOptions('resultStudent',enrollments,'Choose student',x=>`<option value="${x.id}">${safe(x.admission_number)} — ${safe(x.student_name||'Student')} (Roll ${safe(x.roll_number)})</option>`);
+  }catch(err){setOptions('resultStudent',[],'No students available',()=> '');showToast('error',err.message);}
  }
  function render(){
   examsBody.innerHTML=exams.map(x=>`<tr><td>${safe(x.name)}</td><td>${safe(x.class_name)}</td><td>${safe(x.academic_year_name)}</td><td>${safe(x.start_date)} – ${safe(x.end_date)}</td><td>${safe(x.status)}</td></tr>`).join('')||'<tr><td colspan="5">No exams found.</td></tr>';
