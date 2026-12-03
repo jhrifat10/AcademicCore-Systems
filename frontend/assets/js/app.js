@@ -254,6 +254,58 @@ async function apiRequest(path, options = {}, allowRefresh = true) {
   }
   return payload;
 }
+function initForgotPasswordForm() {
+  const form = document.getElementById('forgotPasswordForm');
+  if (!form) return;
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const email = document.getElementById('resetEmail').value.trim();
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const result = await apiRequest('/api/auth/password/reset/request/', {
+        method: 'POST', body: JSON.stringify({ email }),
+      }, false);
+      showToast('success', result.detail || 'If the account exists, a reset link has been sent.');
+      form.reset();
+    } catch (error) {
+      showToast('error', error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+function initResetPasswordForm() {
+  const form = document.getElementById('resetPasswordForm');
+  if (!form) return;
+  const params = new URLSearchParams(window.location.search);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const newPassword = document.getElementById('newResetPassword').value;
+    const confirmPassword = document.getElementById('confirmResetPassword').value;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const result = await apiRequest('/api/auth/password/reset/confirm/', {
+        method: 'POST',
+        body: JSON.stringify({
+          uid: params.get('uid') || '',
+          token: params.get('token') || '',
+          new_password: newPassword,
+          confirm_password: confirmPassword,
+        }),
+      }, false);
+      showToast('success', result.detail || 'Password reset successful.');
+      window.location.href = 'login.html';
+    } catch (error) {
+      showToast('error', error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 function initLoginForm() {
   const form = document.getElementById('loginForm');
   if (!form) return;
@@ -1013,6 +1065,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (typeof AOS !== 'undefined') AOS.init({ duration: 600, once: true, offset: 30 });
 
   initLoginForm();
+  initForgotPasswordForm();
+  initResetPasswordForm();
   initDashboardPage();
   document.querySelectorAll('[data-logout]').forEach((link) => link.addEventListener('click', (event) => {
     event.preventDefault();
