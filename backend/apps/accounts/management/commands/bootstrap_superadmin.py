@@ -1,4 +1,5 @@
-﻿import os
+﻿
+import os
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
@@ -7,7 +8,7 @@ from django.db import transaction
 
 
 class Command(BaseCommand):
-    help = "Create the initial production superuser."
+    help = "Create or update the initial production superuser."
 
     def handle(self, *args, **options):
         if os.getenv("BOOTSTRAP_SUPERADMIN_ENABLED", "").lower() != "true":
@@ -25,22 +26,36 @@ class Command(BaseCommand):
         User = get_user_model()
 
         with transaction.atomic():
-            existing = User.objects.filter(email=email).first()
+            user = User.objects.filter(email=email).first()
 
-            if existing:
-                if existing.is_superuser and existing.is_staff:
-                    self.stdout.write("Superuser already exists.")
-                    return
-                raise CommandError("Email already belongs to a non-superuser.")
+            if user:
+                if not user.is_superuser or not user.is_staff:
+                    raise CommandError("Email belongs to a non-superuser.")
 
-            user = User(email=email, first_name=first_name, last_name=last_name)
-            validate_password(password, user=user)
+                validate_password(password, user=user)
+                user.set_password(password)
+                user.first_name = first_name
+                user.last_name = last_name
+                user.save(update_fields=[
+                    "password", "first_name", "last_name"
+                ])
+                self.stdout.write(self.style.SUCCESS(
+                    "Production superuser password updated."
+                ))
+            else:
+                new_user = User(
+                    email=email,
+                    first_name=first_name,
+                    last_name=last_name,
+                )
+                validate_password(password, user=new_user)
 
-            User.objects.create_superuser(
-                email=email,
-                password=password,
-                first_name=first_name,
-                last_name=last_name,
-            )
-
-        self.stdout.write(self.style.SUCCESS("Production superuser created."))
+                User.objects.create_superuser(
+                    email=email,
+                    password=password,
+                    first_name=first_name,
+                    last_name=last_name,
+                )
+                self.stdout.write(self.style.SUCCESS(
+                    "Production superuser created."
+                ))
