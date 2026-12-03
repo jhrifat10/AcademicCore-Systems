@@ -235,7 +235,11 @@ async function apiRequest(path, options = {}, allowRefresh = true) {
   }
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
-    throw new Error(payload.detail || 'Request failed.');
+    const messages = Object.entries(payload).flatMap(([key, value]) => {
+      const parts = Array.isArray(value) ? value : [value];
+      return parts.map((part) => (key === 'detail' || key === 'non_field_errors') ? String(part) : key.replaceAll('_', ' ') + ': ' + String(part));
+    });
+    throw new Error(messages.join(' ') || 'Request failed (' + response.status + ').');
   }
   return response.status === 204 ? null : response.json();
 }
@@ -714,18 +718,147 @@ function initSettingsPage() {
   if (!tabs.length) return;
 
   tabs.forEach((tab) => {
-    tab.addEventListener('click', (e) => {
-      e.preventDefault();
-      tabs.forEach((t) => t.classList.remove('active'));
+    tab.addEventListener('click', (event) => {
+      event.preventDefault();
+      tabs.forEach((item) => item.classList.remove('active'));
       tab.classList.add('active');
-      document.querySelectorAll('.settings-pane').forEach((p) => p.classList.add('d-none'));
+      document.querySelectorAll('.settings-pane').forEach((pane) => pane.classList.add('d-none'));
       document.getElementById(tab.dataset.pane)?.classList.remove('d-none');
     });
   });
 
-  document.getElementById('saveProfileBtn')?.addEventListener('click', () => showToast('success', 'Profile updated successfully'));
-  document.getElementById('savePasswordBtn')?.addEventListener('click', () => showToast('success', 'Password changed successfully'));
-  document.getElementById('saveNotifBtn')?.addEventListener('click', () => showToast('success', 'Notification preferences saved'));
+  const profileForm = document.getElementById('profileForm');
+  const passwordForm = document.getElementById('passwordForm');
+  const notificationForm = document.getElementById('notificationForm');
+  if (!profileForm && !passwordForm && !notificationForm) return;
+
+  const setButtonBusy = (button, busy, label) => {
+    if (!button) return;
+    if (busy) {
+      button.dataset.originalHtml = button.innerHTML;
+      button.disabled = true;
+      button.innerHTML = '<span class="btn-mini-spinner"></span> ' + label;
+    } else {
+      button.disabled = false;
+      button.innerHTML = button.dataset.originalHtml || label;
+    }
+  };
+
+  const showRequestError = (error) => showToast('error', error.message || 'Unable to save your changes.');
+
+  async function loadSettings() {
+    try {
+      const profile = await apiRequest('/api/auth/profile/');
+      document.getElementById('profileFirstName').value = profile.first_name || '';
+      document.getElementById('profileLastName').value = profile.last_name || '';
+      document.getElementById('profileEmail').value = profile.email || '';
+      document.getElementById('profilePhone').value = profile.phone || '';
+      document.getElementById('profileRole').value = (profile.role || '').replaceAll('_', ' ');
+      document.getElementById('profileBio').value = profile.bio || '';
+      document.getElementById('notifEmail').checked = !!profile.email_fee_notifications;
+      document.getElementById('notifAttendance').checked = !!profile.attendance_summary_notifications;
+      document.getElementById('notifSms').checked = !!profile.sms_notifications;
+      const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.email;
+      const nameTarget = document.getElementById('topbarUserName');
+      const roleTarget = document.getElementById('topbarUserRole');
+      if (nameTarget) nameTarget.textContent = name;
+      if (roleTarget) roleTarget.textContent = (profile.role || 'account').replaceAll('_', ' ');
+    } catch (error) {
+      showRequestError(error);
+      if (/sign in|session expired/i.test(error.message)) return;
+      ['saveProfileBtn', 'savePasswordBtn', 'saveNotifBtn'].forEach((id) => {
+        const button = document.getElementById(id);
+        if (button) button.disabled = true;
+      });
+    }
+  }
+
+  profileForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = document.getElementById('saveProfileBtn');
+    const payload = {
+      first_name: document.getElementById('profileFirstName').value.trim(),
+      last_name: document.getElementById('profileLastName').value.trim(),
+      phone: document.getElementById('profilePhone').value.trim(),
+      bio: document.getElementById('profileBio').value.trim(),
+    };
+    if (!payload.first_name) {
+      showToast('error', 'First name is required.');
+      return;
+    }
+    setButtonBusy(button, true, 'Saving…');
+    try {
+      const saved = await apiRequest('/api/auth/profile/', {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      document.getElementById('profileFirstName').value = saved.first_name || '';
+      document.getElementById('profileLastName').value = saved.last_name || '';
+      showToast('success', 'Profile changes saved.');
+    } catch (error) {
+      showRequestError(error);
+    } finally {
+      setButtonBusy(button, false, 'Save Changes');
+    }
+  });
+
+  passwordForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = document.getElementById('savePasswordBtn');
+    const currentPassword = document.getElementById('currentPassword').value;
+    const newPassword = document.getElementById('newPassword').value;
+    const confirmPassword = document.getElementById('confirmPassword').value;
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      showToast('error', 'Complete all password fields.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showToast('error', 'The new passwords do not match.');
+      return;
+    }
+    setButtonBusy(button, true, 'Updating…');
+    try {
+      const result = await apiRequest('/api/auth/password/change/', {
+        method: 'POST',
+        body: JSON.stringify({
+          current_password: currentPassword,
+          new_password: newPassword,
+          confirm_password: confirmPassword,
+        }),
+      });
+      passwordForm.reset();
+      showToast('success', result.detail || 'Password changed. Please sign in again.');
+      window.setTimeout(() => logout(), 1200);
+    } catch (error) {
+      showRequestError(error);
+    } finally {
+      setButtonBusy(button, false, 'Update Password');
+    }
+  });
+
+  notificationForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = document.getElementById('saveNotifBtn');
+    const payload = {
+      email_fee_notifications: document.getElementById('notifEmail').checked,
+      attendance_summary_notifications: document.getElementById('notifAttendance').checked,
+      sms_notifications: document.getElementById('notifSms').checked,
+    };
+    setButtonBusy(button, true, 'Saving…');
+    try {
+      await apiRequest('/api/auth/profile/', {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      showToast('success', 'Notification preferences saved.');
+    } catch (error) {
+      showRequestError(error);
+    } finally {
+      setButtonBusy(button, false, 'Save Preferences');
+    }
+  });
+
+  loadSettings();
 }
 
 /* ------------------------------------------------------------------- *
