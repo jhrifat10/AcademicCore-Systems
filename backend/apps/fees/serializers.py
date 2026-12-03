@@ -38,7 +38,10 @@ class FeeStructureSerializer(serializers.ModelSerializer):
 
 
 class FeeInvoiceSerializer(serializers.ModelSerializer):
-    student_name = serializers.CharField(source="student.user.full_name", read_only=True, default="")
+    student_name = serializers.SerializerMethodField()
+
+    def get_student_name(self, obj):
+        return obj.student.student_name or (obj.student.user.full_name if obj.student.user else "")
     admission_number = serializers.CharField(source="student.admission_number", read_only=True)
     fee_title = serializers.CharField(source="fee_structure.title", read_only=True)
     fee_type = serializers.CharField(source="fee_structure.fee_type", read_only=True)
@@ -84,7 +87,11 @@ class FeeInvoiceSerializer(serializers.ModelSerializer):
 
 
 class FeePaymentSerializer(serializers.ModelSerializer):
-    student_name = serializers.CharField(source="invoice.student.user.full_name", read_only=True, default="")
+    student_name = serializers.SerializerMethodField()
+
+    def get_student_name(self, obj):
+        student = obj.invoice.student
+        return student.student_name or (student.user.full_name if student.user else "")
     admission_number = serializers.CharField(source="invoice.student.admission_number", read_only=True)
     invoice_balance = serializers.DecimalField(source="invoice.balance_due", max_digits=10, decimal_places=2, read_only=True)
     received_by_email = serializers.EmailField(source="received_by.email", read_only=True, default="")
