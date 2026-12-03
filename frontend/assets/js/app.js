@@ -245,7 +245,11 @@ async function apiRequest(path, options = {}, allowRefresh = true) {
 }
 async function apiRequestAll(path) {
   const rows = [];
-  let nextPath = path;
+  const initialUrl = new URL(path, ACADEMICCORE_API_BASE);
+  if (!initialUrl.searchParams.has('page') && !initialUrl.searchParams.has('page_size')) {
+    initialUrl.searchParams.set('page', '1');
+  }
+  let nextPath = initialUrl.pathname + initialUrl.search;
   while (nextPath) {
     const page = await apiRequest(nextPath);
     if (Array.isArray(page)) {
