@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import Sum
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from apps.accounts.models import User
 from apps.students.models import Student
@@ -88,7 +89,10 @@ class FeeInvoiceSerializer(serializers.ModelSerializer):
 
 class FeePaymentSerializer(serializers.ModelSerializer):
     student_name = serializers.SerializerMethodField()
-    transaction_reference = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    transaction_reference = serializers.CharField(
+        required=False, allow_null=True, allow_blank=True,
+        validators=[UniqueValidator(queryset=FeePayment.objects.all())],
+    )
 
     def validate_transaction_reference(self, value):
         return (value.strip() or None) if value is not None else None
