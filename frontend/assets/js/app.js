@@ -481,138 +481,90 @@ function buildMiniCalendar() {
 }
 
 /* ------------------------------------------------------------------- *
- * 9. STUDENTS CRUD
+ * 9. STUDENTS CRUD — Django REST API
  * ------------------------------------------------------------------- */
-let studentsData = [
-  { id: 1, name: 'Amara Okafor', roll: 'STU-2481', cls: 'Grade 9-B', guardian: 'Chidi Okafor', contact: '+880 171-2345678', status: 'Active', img: 12 },
-  { id: 2, name: 'Liam Chen', roll: 'STU-2482', cls: 'Grade 8-A', guardian: 'Wei Chen', contact: '+880 171-9988776', status: 'Active', img: 15 },
-  { id: 3, name: 'Priya Nair', roll: 'STU-2483', cls: 'Grade 10-A', guardian: 'Suresh Nair', contact: '+880 172-4433221', status: 'On Leave', img: 25 },
-  { id: 4, name: 'Yusuf Rahman', roll: 'STU-2484', cls: 'Grade 11-C', guardian: 'Farid Rahman', contact: '+880 173-5566778', status: 'Active', img: 33 },
-  { id: 5, name: 'Emma Johansson', roll: 'STU-2485', cls: 'Grade 9-B', guardian: 'Lars Johansson', contact: '+880 174-1122334', status: 'Inactive', img: 41 },
-  { id: 6, name: 'Kwame Mensah', roll: 'STU-2486', cls: 'Grade 8-A', guardian: 'Ama Mensah', contact: '+880 175-8899001', status: 'Active', img: 18 },
-];
-let nextStudentId = studentsData.length + 1;
-
-function statusBadge(status) {
-  const map = { Active: 'badge-active', 'On Leave': 'badge-leave', Inactive: 'badge-inactive' };
-  return `<span class="badge-status ${map[status] || 'badge-active'}">${status}</span>`;
-}
-
+let studentsData = [];
 let studentsTable;
-
-function initStudentsPage() {
-  const tableEl = document.getElementById('studentsTable');
-  if (!tableEl || typeof $ === 'undefined') return;
-
-  function rowArray(s) {
-    return [
-      `<div class="d-flex align-items-center gap-2">
-        <img src="https://i.pravatar.cc/60?img=${s.img}" class="table-avatar" alt="${s.name}">
-        <div><div class="fw-semibold">${s.name}</div><div class="small text-mute">${s.roll}</div></div>
-      </div>`,
-      s.cls, s.guardian, s.contact, statusBadge(s.status),
-      `<div class="d-flex justify-content-end gap-1 no-print">
-        <button class="btn btn-icon btn-outline-brand btn-sm btn-edit-student" data-id="${s.id}"><i class="fa-solid fa-pen"></i></button>
-        <button class="btn btn-icon btn-outline-brand btn-sm text-danger btn-delete-student" data-id="${s.id}"><i class="fa-solid fa-trash"></i></button>
-      </div>`,
-    ];
-  }
-
-  studentsTable = $(tableEl).DataTable({
-    data: studentsData,
-    columns: [{ data: null }, { data: null }, { data: null }, { data: null }, { data: null }, { data: null, orderable: false }],
-    columnDefs: [{ targets: '_all', render: (d, t, row, meta) => rowArray(row)[meta.col] }],
-    pageLength: 6,
-    lengthMenu: [6, 10, 25],
-    order: [[0, 'asc']],
-    language: { search: '', searchPlaceholder: 'Search students…' },
-    dom: `<'d-flex flex-wrap justify-content-between align-items-center mb-3'f>rt<'d-flex flex-wrap justify-content-between align-items-center mt-3'ip>`,
-  });
-
-  function refreshStudentsTable() {
-    studentsTable.clear();
-    studentsTable.rows.add(studentsData);
-    studentsTable.draw();
-  }
-
-  function openAddStudentModal() {
-    document.getElementById('studentModalLabel').textContent = 'Add Student';
-    document.getElementById('studentForm').reset();
-    document.getElementById('studentIdField').value = '';
-  }
-
-  function openEditStudentModal(id) {
-    const s = studentsData.find((x) => x.id === id);
-    if (!s) return;
-    document.getElementById('studentModalLabel').textContent = 'Edit Student';
-    document.getElementById('studentIdField').value = s.id;
-    document.getElementById('stuNameField').value = s.name;
-    document.getElementById('stuRollField').value = s.roll;
-    document.getElementById('stuClassField').value = s.cls;
-    document.getElementById('stuGuardianField').value = s.guardian;
-    document.getElementById('stuContactField').value = s.contact;
-    document.getElementById('stuStatusField').value = s.status;
+function studentEscape(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+}
+function studentStatusLabel(status) { return ({active:'Active',inactive:'Inactive',graduated:'Graduated',transferred:'Transferred'})[status] || status; }
+function studentStatusBadge(status) {
+  const classes={active:'badge-active',inactive:'badge-inactive',graduated:'badge-leave',transferred:'badge-leave'};
+  return `<span class="badge-status ${classes[status]||'badge-inactive'}">${studentEscape(studentStatusLabel(status))}</span>`;
+}
+function studentDisplayName(s){return s.full_name||s.student_name||s.user_email||'Name not provided';}
+function studentDate(value){return value?String(value).slice(0,10):'';}
+function initStudentsPage(){
+  const tableEl=document.getElementById('studentsTable');
+  if(!tableEl||typeof $==='undefined')return;
+  const canManage=(role)=>['admin','super_admin'].includes(role);
+  const rowArray=(s,editable)=>[
+    `<div class="d-flex align-items-center gap-2"><div class="brand-icon" style="width:36px;height:36px;min-width:36px"><i class="fa-solid fa-user-graduate text-white"></i></div><div><div class="fw-semibold">${studentEscape(studentDisplayName(s))}</div><div class="small text-mute">${studentEscape(s.user_email||'No linked login account')}</div></div></div>`,
+    studentEscape(s.admission_number),studentEscape(s.guardian_name||'—'),studentEscape(s.guardian_phone||'—'),studentStatusBadge(s.status),
+    editable?`<div class="d-flex justify-content-end gap-1 no-print"><button class="btn btn-icon btn-outline-brand btn-sm btn-edit-student" data-id="${s.id}" aria-label="Edit student"><i class="fa-solid fa-pen"></i></button><button class="btn btn-icon btn-outline-brand btn-sm text-danger btn-delete-student" data-id="${s.id}" aria-label="Delete student"><i class="fa-solid fa-trash"></i></button></div>`:'<span class="small text-mute">View only</span>'
+  ];
+  function resetStudentForm(){document.getElementById('studentModalLabel').textContent='Add Student';document.getElementById('studentForm').reset();document.getElementById('studentIdField').value='';}
+  function openEditStudentModal(id){
+    const s=studentsData.find(x=>x.id===id);if(!s)return;
+    document.getElementById('studentModalLabel').textContent='Edit Student';document.getElementById('studentIdField').value=s.id;
+    document.getElementById('stuNameField').value=studentDisplayName(s)==='Name not provided'?'':studentDisplayName(s);
+    document.getElementById('stuRollField').value=s.admission_number||'';
+    document.getElementById('stuDobField').value=studentDate(s.date_of_birth);
+    document.getElementById('stuGenderField').value=s.gender||'';
+    document.getElementById('stuGuardianField').value=s.guardian_name||'';
+    document.getElementById('stuContactField').value=s.guardian_phone||'';
+    document.getElementById('stuAddressField').value=s.address||'';
+    document.getElementById('stuAdmissionDateField').value=studentDate(s.admission_date);
+    document.getElementById('stuStatusField').value=s.status||'active';
     bootstrap.Modal.getOrCreateInstance(document.getElementById('studentModal')).show();
   }
-
-  function saveStudent() {
-    const name = document.getElementById('stuNameField').value.trim();
-    const roll = document.getElementById('stuRollField').value.trim();
-    const cls = document.getElementById('stuClassField').value;
-    const guardian = document.getElementById('stuGuardianField').value.trim();
-    const contact = document.getElementById('stuContactField').value.trim();
-    const status = document.getElementById('stuStatusField').value;
-
-    if (!name || !roll || !cls || !guardian || !contact) {
-      showToast('error', 'Please fill in all required fields');
-      return;
-    }
-
-    const id = document.getElementById('studentIdField').value;
-    if (id) {
-      const idx = studentsData.findIndex((x) => x.id === Number(id));
-      if (idx > -1) studentsData[idx] = { ...studentsData[idx], name, roll, cls, guardian, contact, status };
-      showToast('success', 'Student updated successfully');
-    } else {
-      studentsData.unshift({ id: nextStudentId++, name, roll, cls, guardian, contact, status, img: (nextStudentId % 60) + 1 });
-      showToast('success', 'Student added successfully');
-    }
-    refreshStudentsTable();
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('studentModal')).hide();
+  function getStudentPayload(){return {
+    student_name:document.getElementById('stuNameField').value.trim(),
+    admission_number:document.getElementById('stuRollField').value.trim(),
+    date_of_birth:document.getElementById('stuDobField').value||null,
+    gender:document.getElementById('stuGenderField').value,
+    guardian_name:document.getElementById('stuGuardianField').value.trim(),
+    guardian_phone:document.getElementById('stuContactField').value.trim(),
+    address:document.getElementById('stuAddressField').value.trim(),
+    admission_date:document.getElementById('stuAdmissionDateField').value||null,
+    status:document.getElementById('stuStatusField').value
+  };}
+  function showStudentError(error){showToast('error',error.message||'Unable to complete the student request.');}
+  async function reloadStudentRows(){const data=await apiRequest('/api/students/');studentsData=Array.isArray(data)?data:(data.results||[]);studentsTable.clear().rows.add(studentsData).draw();}
+  async function loadStudents(){
+    const tbody=tableEl.querySelector('tbody');tbody.innerHTML='<tr><td colspan="6" class="text-center text-muted py-4">Loading students…</td></tr>';
+    try{
+      const [data,profile]=await Promise.all([apiRequest('/api/students/'),apiRequest('/api/auth/me/')]);
+      studentsData=Array.isArray(data)?data:(data.results||[]);const editable=canManage(profile.role);
+      document.getElementById('addStudentBtn')?.classList.toggle('d-none',!editable);
+      document.getElementById('saveStudentBtn')?.classList.toggle('d-none',!editable);
+      studentsTable=$(tableEl).DataTable({data:studentsData,columns:[{data:null},{data:null},{data:null},{data:null},{data:null},{data:null,orderable:false}],
+        columnDefs:[{targets:'_all',render:(v,t,row,meta)=>rowArray(row,editable)[meta.col]}],pageLength:10,lengthMenu:[10,25,50],order:[[1,'asc']],
+        language:{emptyTable:'No student records found.',search:'',searchPlaceholder:'Search students…'},
+        dom:`<'d-flex flex-wrap justify-content-between align-items-center mb-3'f>rt<'d-flex flex-wrap justify-content-between align-items-center mt-3'ip>`});
+      if(!editable)studentsTable.columns(5).visible(false);
+      document.getElementById('filterStatusSelect')?.addEventListener('change',()=>{const v=document.getElementById('filterStatusSelect').value;studentsTable.column(4).search(v?'^'+v+'$':'',true,false).draw();});
+    }catch(error){tbody.innerHTML=`<tr><td colspan="6" class="text-center text-danger py-4">${studentEscape(error.message)}</td></tr>`;showStudentError(error);}
   }
-
-  async function deleteStudent(id) {
-    const s = studentsData.find((x) => x.id === id);
-    if (!s) return;
-    const ok = await confirmDelete(`"${s.name}"`);
-    if (!ok) return;
-    studentsData = studentsData.filter((x) => x.id !== id);
-    refreshStudentsTable();
-    showToast('success', 'Student deleted');
+  async function saveStudent(){
+    const payload=getStudentPayload();if(!payload.student_name||!payload.admission_number){showToast('error','Student name and admission number are required.');return;}
+    const id=document.getElementById('studentIdField').value;const button=document.getElementById('saveStudentBtn');button.disabled=true;
+    try{await apiRequest(id?`/api/students/${id}/`:'/api/students/',{method:id?'PATCH':'POST',body:JSON.stringify(payload)});
+      await reloadStudentRows();bootstrap.Modal.getOrCreateInstance(document.getElementById('studentModal')).hide();showToast('success',id?'Student updated successfully.':'Student added successfully.');
+    }catch(error){showStudentError(error);}finally{button.disabled=false;}
   }
-
-  document.getElementById('addStudentBtn')?.addEventListener('click', openAddStudentModal);
-  document.getElementById('saveStudentBtn')?.addEventListener('click', saveStudent);
-  document.getElementById('printStudentsBtn')?.addEventListener('click', () => window.print());
-  document.getElementById('exportExcelBtn')?.addEventListener('click', () => exportTableToExcel(studentsData, ['name', 'roll', 'cls', 'guardian', 'contact', 'status'], 'students'));
-  document.getElementById('exportPdfBtn')?.addEventListener('click', () => exportTableToPdf(studentsData, ['name', 'roll', 'cls', 'guardian', 'contact', 'status'], 'Student List', 'students'));
-
-  $(tableEl).on('click', '.btn-edit-student', function () { openEditStudentModal(Number($(this).data('id'))); });
-  $(tableEl).on('click', '.btn-delete-student', function () { deleteStudent(Number($(this).data('id'))); });
-
-  // Class/status filters
-  $.fn.dataTable.ext.search.push((settings, data, index) => {
-    if (settings.nTable.id !== 'studentsTable') return true;
-    const row = studentsTable.row(index).data();
-    if (!row) return true;
-    const clsFilter = document.getElementById('filterClassSelect')?.value;
-    const statusFilter = document.getElementById('filterStatusSelect')?.value;
-    if (clsFilter && row.cls !== clsFilter) return false;
-    if (statusFilter && row.status !== statusFilter) return false;
-    return true;
-  });
-  document.getElementById('filterClassSelect')?.addEventListener('change', () => studentsTable.draw());
-  document.getElementById('filterStatusSelect')?.addEventListener('change', () => studentsTable.draw());
+  async function deleteStudent(id){const s=studentsData.find(x=>x.id===id);if(!s||!(await confirmDelete(`"${studentDisplayName(s)}"`)))return;
+    try{await apiRequest(`/api/students/${id}/`,{method:'DELETE'});await reloadStudentRows();showToast('success','Student deleted successfully.');}catch(error){showStudentError(error);}}
+  document.getElementById('addStudentBtn')?.addEventListener('click',resetStudentForm);
+  document.getElementById('saveStudentBtn')?.addEventListener('click',saveStudent);
+  document.getElementById('printStudentsBtn')?.addEventListener('click',()=>window.print());
+  const exportRows=()=>studentsData.map(s=>({name:studentDisplayName(s),admission_number:s.admission_number,guardian:s.guardian_name,contact:s.guardian_phone,status:studentStatusLabel(s.status)}));
+  document.getElementById('exportExcelBtn')?.addEventListener('click',()=>exportTableToExcel(exportRows(),['name','admission_number','guardian','contact','status'],'students'));
+  document.getElementById('exportPdfBtn')?.addEventListener('click',()=>exportTableToPdf(exportRows(),['name','admission_number','guardian','contact','status'],'Student List','students'));
+  $(tableEl).on('click','.btn-edit-student',function(){openEditStudentModal(Number($(this).data('id')));});
+  $(tableEl).on('click','.btn-delete-student',function(){deleteStudent(Number($(this).data('id')));});
+  loadStudents();
 }
 
 /* ------------------------------------------------------------------- *
