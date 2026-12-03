@@ -237,7 +237,6 @@ Configure a reachable PostgreSQL database in `.env` before running these command
 - [x] Reusable role-based permission classes
 - [x] Student and Teacher models, migrations, Django Admin and CRUD APIs
 - [x] Student Management frontend integration with live API CRUD, search, filters and exports
-- [x] Student Management frontend integration with live API CRUD, search, filters and exports
 - [x] Object-level access restrictions and API tests
 - [x] PostgreSQL-backed GitHub Actions test workflow
 - [x] Academic year, class, section and subject models and CRUD APIs
