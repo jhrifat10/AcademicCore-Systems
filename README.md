@@ -66,7 +66,9 @@ Requirements: Python 3.11+ and PostgreSQL.
 | GET | `/api/health/` | API health check |
 | POST | `/api/auth/token/` | Obtain access and refresh tokens using email and password |
 | POST | `/api/auth/token/refresh/` | Refresh an access token |
-| GET | `/api/auth/me/` | Return the authenticated user's basic profile |\n| GET/PATCH | `/api/auth/profile/` | Read/update profile and notification preferences (email and role are read-only) |\n| POST | `/api/auth/password/change/` | Change password after verifying the current password |
+| GET | `/api/auth/me/` | Return the authenticated user's basic profile | 
+| GET/PATCH | `/api/auth/profile/` | Read/update profile and notification preferences (email and role are read-only) | 
+| POST | `/api/auth/password/change/` | Change password after verifying the current password |
 | POST | `/api/auth/password/reset/request/` | Request a time-limited password reset email |
 | POST | `/api/auth/password/reset/confirm/` | Set a new password using the one-time reset token |
 
