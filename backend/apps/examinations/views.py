@@ -143,7 +143,7 @@ class ExamResultDetailView(generics.RetrieveUpdateDestroyAPIView):
             return queryset
         if user.role == User.Role.STUDENT:
             student = getattr(user, "student_record", None)
-            return queryset.filter(student=student) if student else queryset.none()
+            return queryset.filter(student=student, exam_subject__exam__results_published=True) if student else queryset.none()
         if user.role == User.Role.TEACHER:
             teacher = getattr(user, "teacher_record", None)
             return queryset.filter(exam_subject__subject__teachers=teacher) if teacher else queryset.none()
