@@ -145,6 +145,8 @@ CACHES = {
     }
 }
 
+NUM_PROXIES = int(os.getenv("REST_FRAMEWORK_NUM_PROXIES", "1"))
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework_simplejwt.authentication.JWTAuthentication",),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
