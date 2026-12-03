@@ -45,6 +45,18 @@ class AttendanceSerializer(serializers.ModelSerializer):
                     "attendance_date": "Date must be within the selected section's academic year."
                 })
 
+        if student and section:
+            enrolled = StudentEnrollment.objects.filter(
+                student=student,
+                section=section,
+                academic_year=section.academic_year,
+                status=StudentEnrollment.Status.ACTIVE,
+            ).exists()
+            if not enrolled:
+                raise serializers.ValidationError({
+                    "student": "Student must have an active enrollment in the selected section and academic year."
+                })
+
         if user.role == User.Role.TEACHER and not user.is_superuser:
             teacher = getattr(user, "teacher_record", None)
             if not teacher or not section or section.class_teacher_id != teacher.id:
