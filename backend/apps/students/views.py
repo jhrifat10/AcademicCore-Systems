@@ -1,4 +1,4 @@
-from django.db.models import ProtectedError
+from django.db.models.deletion import ProtectedError
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
 from apps.accounts.models import User
