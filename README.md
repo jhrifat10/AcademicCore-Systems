@@ -66,6 +66,8 @@ Requirements: Python 3.11+ and PostgreSQL.
 | POST | `/api/auth/token/` | Obtain access and refresh tokens using email and password |
 | POST | `/api/auth/token/refresh/` | Refresh an access token |
 | GET | `/api/auth/me/` | Return the authenticated user's basic profile |\n| GET/PATCH | `/api/auth/profile/` | Read/update profile and notification preferences (email and role are read-only) |\n| POST | `/api/auth/password/change/` | Change password after verifying the current password |
+| POST | `/api/auth/password/reset/request/` | Send a time-limited password reset link by email |
+| POST | `/api/auth/password/reset/confirm/` | Validate the reset token and set a new password |
 
 Example token request:
 
@@ -159,7 +161,7 @@ All endpoints require JWT authentication.
 
 Attendance statuses: `present`, `absent`, `late`, and `excused`. Each record links a student to a section and date, records the marking user, and prevents duplicate entries for the same student, section, and day. Attendance dates must fall within the section's academic year. List filters support `?section={id}`, `?date=YYYY-MM-DD`, and (for administrators) `?student={id}`.
 
-Teachers can only record or update attendance and view reports for sections where they are assigned as class teacher. Students can only view their own attendance records. Daily reports return total, present, absent, late and excused counts.
+Teachers can only record or update attendance and view reports for sections where they are assigned as class teacher. Students can only view their own attendance records. A student must have an active enrollment in the selected section before attendance can be recorded. Invalid section IDs and dates return HTTP 400 instead of a server error. Daily reports return total, present, absent, late and excused counts.
 
 
 
@@ -180,7 +182,7 @@ All endpoints require JWT authentication. Administrators and Accountants can man
 
 Fee structures support monthly tuition, admission, examination, transport and other fees. Monthly fee structures require a due day from 1 to 28. Invoice generation snapshots the structure amount, uses the first day of the billing month, and prevents duplicate invoices for the same student, fee structure and month. Payments support cash, bank transfer, mobile banking, card and other methods. Partial payments are supported, overpayments are rejected, and each successful payment receives a unique receipt number. Payment records are read-only after creation; invoice financial details cannot be changed after a payment has been recorded.
 
-Invoice status is calculated as `unpaid`, `partial`, `overdue` or `paid`. List filters include `?student={id}`, `?billing_month=YYYY-MM-DD`, `?fee_structure={id}` and `?status=paid|partial|overdue|unpaid`. Payment history can be filtered by `?invoice={id}`.
+Empty transaction references are normalized to `null`. Invoice status is calculated as `unpaid`, `partial`, `overdue` or `paid`. List filters include `?student={id}`, `?billing_month=YYYY-MM-DD`, `?fee_structure={id}` and `?status=paid|partial|overdue|unpaid`. Payment history can be filtered by `?invoice={id}`.
 
 
 
@@ -199,7 +201,7 @@ All endpoints require JWT authentication. Admin and Super Admin manage exam sche
 | GET | `/api/exams/{id}/report/` | Subject-wise pass/fail, average, highest and lowest marks |
 | GET | `/api/exams/students/?exam_subject={id}` | Student lookup scoped to the selected subject for Admin or assigned Teacher marks entry |
 
-Exam subjects validate the exam date, subject-to-class assignment, maximum marks and pass marks. Result entry validates that the student has an active enrollment in the exam's class and academic year, prevents duplicate results, and rejects marks above the maximum. Percentage, grade, grade point and pass/fail status are calculated automatically.
+Exam subjects validate the exam date, subject-to-class assignment, maximum marks and pass marks. Result entry validates that the student has an active enrollment in the exam's class and academic year, prevents duplicate results, and rejects marks above the maximum. Percentage, grade, grade point and pass/fail status are calculated automatically. Exam results remain hidden from students until an administrator publishes the exam; administrators can publish or unpublish results from the exam list or Django Admin.
 
 Grade scale: A+ (80–100, 5.00), A (70–79, 4.00), A- (60–69, 3.50), B (50–59, 3.00), C (40–49, 2.00), D (33–39, 1.00), F (below 33, 0.00). Pass/fail is determined by the subject's configured pass mark.
 
@@ -220,6 +222,14 @@ The response is role-aware:
 - **Student:** own admission/class/section/roll details, attendance summary for the current month, own outstanding fee balance, recent results and upcoming exams for the enrolled class.
 
 The endpoint does not expose other students' personal, fee or result records. Counts and financial values are calculated from live database records rather than frontend demo values.
+
+## API pagination and login protection
+
+List endpoints retain their legacy array response unless pagination is requested. Add `?page=1` to receive a paginated response with `count`, `next`, `previous` and `results`. The default page size is 50; `page_size` can be set up to 100. The frontend follows API pages when loading tables. Login is limited to 5 attempts per minute per client IP; password-reset requests are limited to 3 per hour and confirmation attempts to 10 per hour.
+
+## Password reset email configuration
+
+The forgot-password page sends a time-limited reset link. Configure `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`, and `FRONTEND_BASE_URL` in the Render API service environment. Without `EMAIL_HOST`, Django uses its console email backend (useful locally; it does not deliver email). Never commit SMTP credentials.
 
 ## Local checks and tests
 
