@@ -165,3 +165,15 @@ class FeeManagementApiTests(APITestCase):
         self.client.force_authenticate(self.student_user)
         response = self.client.get("/api/fees/students/")
         self.assertEqual(response.status_code, 403)
+
+    def test_empty_transaction_reference_is_normalized_to_null(self):
+        self.client.force_authenticate(self.accountant)
+        response = self.client.post("/api/fees/payments/", {
+            "invoice": self.invoice.id,
+            "amount": "100.00",
+            "payment_method": "mobile_banking",
+            "transaction_reference": "",
+        }, format="json")
+        self.assertEqual(response.status_code, 201)
+        payment = FeePayment.objects.get(pk=response.data["id"])
+        self.assertIsNone(payment.transaction_reference)
