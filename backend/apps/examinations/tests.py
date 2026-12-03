@@ -166,3 +166,16 @@ class ExaminationManagementApiTests(APITestCase):
         self.assertEqual(self.result.grade, "A+")
         self.assertEqual(self.result.grade_point, Decimal("5.00"))
         self.assertTrue(self.result.is_passed)
+
+    def test_assigned_teacher_can_lookup_students_for_exam_marks(self):
+        self.client.force_authenticate(self.teacher_user)
+        response = self.client.get(f"/api/exams/students/?exam_subject={self.exam_subject.id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual({item["id"] for item in response.data}, {self.student.id, self.other_student.id})
+
+    def test_unassigned_teacher_cannot_lookup_exam_students(self):
+        other_user = User.objects.create_user(email="lookup-other@example.com", password="StrongPass123!", role=User.Role.TEACHER)
+        Teacher.objects.create(user=other_user, employee_id="LOOKUP-T-001")
+        self.client.force_authenticate(other_user)
+        response = self.client.get(f"/api/exams/students/?exam_subject={self.exam_subject.id}")
+        self.assertEqual(response.status_code, 403)
