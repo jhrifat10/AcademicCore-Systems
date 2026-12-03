@@ -184,6 +184,11 @@ class ExaminationManagementApiTests(APITestCase):
         response = self.client.get(f"/api/exams/students/?exam_subject={self.exam_subject.id}")
         self.assertEqual(response.status_code, 403)
 
+    def test_student_cannot_open_unpublished_result_detail(self):
+        self.client.force_authenticate(self.student_user)
+        response = self.client.get(f"/api/exams/results/{self.result.id}/")
+        self.assertEqual(response.status_code, 404)
+
     def test_admin_can_publish_exam_results(self):
         self.client.force_authenticate(self.admin)
         response = self.client.patch(
