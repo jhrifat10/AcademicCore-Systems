@@ -46,6 +46,8 @@ jobs:
         run: node --check frontend/assets/js/app.js
       - name: Check Django configuration
         run: python backend/manage.py check
+      - name: Verify production static assets
+        run: python backend/manage.py collectstatic --noinput
       - name: Check migration consistency
         run: python backend/manage.py makemigrations --check --dry-run
       - name: Run backend tests
