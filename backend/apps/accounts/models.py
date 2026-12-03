@@ -44,11 +44,12 @@ class User(AbstractBaseUser, PermissionsMixin):
     email = models.EmailField(unique=True, max_length=254)
     first_name = models.CharField(max_length=150, blank=True)
     last_name = models.CharField(max_length=150, blank=True)
-    role = models.CharField(
-        max_length=20,
-        choices=Role.choices,
-        default=Role.STUDENT,
-    )
+    phone = models.CharField(max_length=30, blank=True)
+    bio = models.TextField(blank=True, max_length=500)
+    email_fee_notifications = models.BooleanField(default=True)
+    attendance_summary_notifications = models.BooleanField(default=True)
+    sms_notifications = models.BooleanField(default=False)
+    role = models.CharField(max_length=20, choices=Role.choices, default=Role.STUDENT)
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(default=timezone.now)
