@@ -18,7 +18,7 @@ class ExamSerializer(serializers.ModelSerializer):
         model = Exam
         fields = (
             "id", "name", "exam_type", "academic_year", "academic_year_name",
-            "school_class", "class_name", "start_date", "end_date", "status",
+            "school_class", "class_name", "start_date", "end_date", "status", "results_published",
             "description", "created_by", "created_by_email", "created_at", "updated_at",
         )
         read_only_fields = ("id", "created_by", "created_at", "updated_at")

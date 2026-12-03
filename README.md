@@ -55,8 +55,9 @@ Requirements: Python 3.11+ and PostgreSQL.
 3. Copy `.env.example` to `.env` and configure database credentials.
 4. From the repository root run: `python backend/manage.py check`.
 5. Apply database migrations: `python backend/manage.py migrate`.
-6. Create the first administrator: `python backend/manage.py createsuperuser`.
-7. Start the API: `python backend/manage.py runserver`.
+6. Create the shared throttling cache table: `python backend/manage.py createcachetable django_cache`.
+7. Create the first administrator: `python backend/manage.py createsuperuser`.
+8. Start the API: `python backend/manage.py runserver`.
 
 ## Authentication API
 
@@ -65,7 +66,11 @@ Requirements: Python 3.11+ and PostgreSQL.
 | GET | `/api/health/` | API health check |
 | POST | `/api/auth/token/` | Obtain access and refresh tokens using email and password |
 | POST | `/api/auth/token/refresh/` | Refresh an access token |
-| GET | `/api/auth/me/` | Return the authenticated user's basic profile |\n| GET/PATCH | `/api/auth/profile/` | Read/update profile and notification preferences (email and role are read-only) |\n| POST | `/api/auth/password/change/` | Change password after verifying the current password |
+| GET | `/api/auth/me/` | Return the authenticated user's basic profile | 
+| GET/PATCH | `/api/auth/profile/` | Read/update profile and notification preferences (email and role are read-only) | 
+| POST | `/api/auth/password/change/` | Change password after verifying the current password |
+| POST | `/api/auth/password/reset/request/` | Request a time-limited password reset email |
+| POST | `/api/auth/password/reset/confirm/` | Set a new password using the one-time reset token |
 
 Example token request:
 
@@ -76,7 +81,7 @@ Example token request:
 }
 ```
 
-User roles: `super_admin`, `admin`, `teacher`, `student`, and `accountant`. Public self-registration is intentionally not enabled; user accounts should currently be created by an administrator.
+User roles: `super_admin`, `admin`, `teacher`, `student`, and `accountant`. Public self-registration is intentionally not enabled; user accounts should currently be created by an administrator. Login is limited to five attempts per minute per client IP using the shared PostgreSQL cache. List endpoints use 50-item page-number pagination; the frontend transparently follows pages to preserve its existing list views. Password reset requires SMTP settings (`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, and `DEFAULT_FROM_EMAIL`) in the API service environment.
 
 ## Role-based access control
 
@@ -186,7 +191,7 @@ Invoice status is calculated as `unpaid`, `partial`, `overdue` or `paid`. List f
 
 ## Examination Management API
 
-All endpoints require JWT authentication. Admin and Super Admin manage exam schedules and subject schedules. Teachers can enter and update marks only for subjects assigned to their teacher profile. Students can read only their own results.
+All endpoints require JWT authentication. Admin and Super Admin manage exam schedules and subject schedules. Teachers can enter and update marks only for subjects assigned to their teacher profile. Students can read only their own results after the exam has been explicitly published (`results_published=true` on the exam).
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
@@ -199,7 +204,7 @@ All endpoints require JWT authentication. Admin and Super Admin manage exam sche
 | GET | `/api/exams/{id}/report/` | Subject-wise pass/fail, average, highest and lowest marks |
 | GET | `/api/exams/students/?exam_subject={id}` | Student lookup scoped to the selected subject for Admin or assigned Teacher marks entry |
 
-Exam subjects validate the exam date, subject-to-class assignment, maximum marks and pass marks. Result entry validates that the student has an active enrollment in the exam's class and academic year, prevents duplicate results, and rejects marks above the maximum. Percentage, grade, grade point and pass/fail status are calculated automatically.
+Exam subjects validate the exam date, subject-to-class assignment, maximum marks and pass marks. Result entry validates that the student has an active enrollment in the exam's class and academic year, prevents duplicate results, and rejects marks above the maximum. Results remain hidden from students until an administrator publishes the exam results. Percentage, grade, grade point and pass/fail status are calculated automatically.
 
 Grade scale: A+ (80–100, 5.00), A (70–79, 4.00), A- (60–69, 3.50), B (50–59, 3.00), C (40–49, 2.00), D (33–39, 1.00), F (below 33, 0.00). Pass/fail is determined by the subject's configured pass mark.
 

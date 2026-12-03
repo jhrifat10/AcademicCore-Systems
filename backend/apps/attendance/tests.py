@@ -4,7 +4,7 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
 from apps.academics.models import AcademicYear, SchoolClass, Section
-from apps.students.models import Student
+from apps.students.models import Student, StudentEnrollment
 from apps.teachers.models import Teacher
 from .models import Attendance
 
@@ -31,6 +31,9 @@ class AttendanceApiTests(APITestCase):
             school_class=self.school_class, academic_year=self.year,
             name="A", class_teacher=self.teacher, capacity=30,
         )
+        StudentEnrollment.objects.create(
+            student=self.student, academic_year=self.year, section=self.section, roll_number=1,
+        )
         self.payload = {
             "student": self.student.id,
             "section": self.section.id,
@@ -52,8 +55,8 @@ class AttendanceApiTests(APITestCase):
         self.client.force_authenticate(self.student_user)
         response = self.client.get("/api/attendance/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["student"], self.student.id)
+        self.assertEqual(len(response.data["results"]), 1)
+        self.assertEqual(response.data["results"][0]["student"], self.student.id)
 
     def test_student_cannot_create_attendance(self):
         self.client.force_authenticate(self.student_user)
@@ -68,7 +71,7 @@ class AttendanceApiTests(APITestCase):
         self.client.force_authenticate(self.admin)
         response = self.client.get("/api/attendance/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
+        self.assertEqual(len(response.data["results"]), 1)
 
     def test_teacher_cannot_mark_unassigned_section(self):
         other_user = User.objects.create_user(
@@ -111,3 +114,29 @@ class AttendanceApiTests(APITestCase):
             f"/api/attendance/report/?date=2026-12-01&section={other_section.id}"
         )
         self.assertEqual(response.status_code, 404)
+
+    def test_teacher_cannot_mark_attendance_for_student_not_enrolled_in_section(self):
+        unassigned_user = User.objects.create_user(
+            email="not-enrolled@example.com", password="StrongPass123!", role=User.Role.STUDENT,
+        )
+        unassigned_student = Student.objects.create(user=unassigned_user, admission_number="S-UNENROLLED")
+        self.client.force_authenticate(self.teacher_user)
+        response = self.client.post(
+            "/api/attendance/",
+            {**self.payload, "student": unassigned_student.id},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("student", response.data)
+
+    def test_invalid_attendance_filters_return_400_instead_of_500(self):
+        self.client.force_authenticate(self.admin)
+        for query in ("?section=abc", "?date=abc", "?student=abc"):
+            with self.subTest(query=query):
+                response = self.client.get("/api/attendance/" + query)
+                self.assertEqual(response.status_code, 400)
+
+    def test_invalid_section_id_in_attendance_report_returns_400(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get("/api/attendance/report/?date=2026-12-01&section=abc")
+        self.assertEqual(response.status_code, 400)

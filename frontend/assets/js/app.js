@@ -209,13 +209,16 @@ function storeAuthTokens(data, remember) {
 }
 function logout() { clearAuthTokens(); window.location.href = 'login.html'; }
 async function apiRequest(path, options = {}, allowRefresh = true) {
-  const headers = new Headers(options.headers || {});
+  const requestOptions = { ...options };
+  const skipAuth = requestOptions.skipAuth === true;
+  delete requestOptions.skipAuth;
+  const headers = new Headers(requestOptions.headers || {});
   headers.set('Accept','application/json');
-  if (options.body && !headers.has('Content-Type')) headers.set('Content-Type','application/json');
-  const access = getStoredToken('academiccore_access');
+  if (requestOptions.body && !headers.has('Content-Type')) headers.set('Content-Type','application/json');
+  const access = skipAuth ? null : getStoredToken('academiccore_access');
   if (access) headers.set('Authorization','Bearer ' + access);
   let response;
-  try { response = await fetch(ACADEMICCORE_API_BASE + path,{...options,headers}); }
+  try { response = await fetch(ACADEMICCORE_API_BASE + path,{...requestOptions,headers}); }
   catch (error) { throw new Error('Cannot connect to the API. Start Django and check CORS settings.'); }
   if (response.status === 401 && allowRefresh) {
     const refresh = getStoredToken('academiccore_refresh');
@@ -241,8 +244,74 @@ async function apiRequest(path, options = {}, allowRefresh = true) {
     });
     throw new Error(messages.join(' ') || 'Request failed (' + response.status + ').');
   }
-  return response.status === 204 ? null : response.json();
+  if (response.status === 204) return null;
+  const payload = await response.json();
+  // Preserve the legacy frontend's array-based list contract while the API
+  // serves bounded, page-numbered responses to external clients.
+  if (payload && Array.isArray(payload.results)) {
+    const rows = payload.results;
+    if (!payload.next) return rows;
+    const nextUrl = new URL(payload.next, ACADEMICCORE_API_BASE);
+    const nextPage = await apiRequest(nextUrl.pathname + nextUrl.search, options, allowRefresh);
+    return rows.concat(Array.isArray(nextPage) ? nextPage : []);
+  }
+  return payload;
 }
+function initForgotPasswordForm() {
+  const form = document.getElementById('forgotPasswordForm');
+  if (!form) return;
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const email = document.getElementById('resetEmail').value.trim();
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const result = await apiRequest('/api/auth/password/reset/request/', {
+        method: 'POST', body: JSON.stringify({ email }), skipAuth: true,
+      }, false);
+      showToast('success', result.detail || 'If the account exists, a reset link has been sent.');
+      form.reset();
+    } catch (error) {
+      showToast('error', error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+function initResetPasswordForm() {
+  const form = document.getElementById('resetPasswordForm');
+  if (!form) return;
+  const params = new URLSearchParams(window.location.search);
+  // Keep the one-time reset token out of the address bar and subsequent referrers.
+  window.history.replaceState({}, document.title, window.location.pathname);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const newPassword = document.getElementById('newResetPassword').value;
+    const confirmPassword = document.getElementById('confirmResetPassword').value;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const result = await apiRequest('/api/auth/password/reset/confirm/', {
+        method: 'POST',
+        body: JSON.stringify({
+          uid: params.get('uid') || '',
+          token: params.get('token') || '',
+          new_password: newPassword,
+          confirm_password: confirmPassword,
+        }),
+        skipAuth: true,
+      }, false);
+      showToast('success', result.detail || 'Password reset successful.');
+      window.location.href = 'login.html';
+    } catch (error) {
+      showToast('error', error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 function initLoginForm() {
   const form = document.getElementById('loginForm');
   if (!form) return;
@@ -1002,6 +1071,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (typeof AOS !== 'undefined') AOS.init({ duration: 600, once: true, offset: 30 });
 
   initLoginForm();
+  initForgotPasswordForm();
+  initResetPasswordForm();
   initDashboardPage();
   document.querySelectorAll('[data-logout]').forEach((link) => link.addEventListener('click', (event) => {
     event.preventDefault();

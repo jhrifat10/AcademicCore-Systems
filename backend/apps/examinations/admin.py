@@ -10,11 +10,12 @@ class ExamSubjectInline(admin.TabularInline):
 
 @admin.register(Exam)
 class ExamAdmin(admin.ModelAdmin):
-    list_display = ("name", "exam_type", "school_class", "academic_year", "start_date", "end_date", "status")
+    list_display = ("name", "exam_type", "school_class", "academic_year", "start_date", "end_date", "status", "results_published")
     list_filter = ("exam_type", "status", "academic_year", "school_class")
     search_fields = ("name", "school_class__name", "academic_year__name")
     list_select_related = ("school_class", "academic_year")
     inlines = (ExamSubjectInline,)
+    list_editable = ("results_published",)
 
 
 @admin.register(ExamSubject)

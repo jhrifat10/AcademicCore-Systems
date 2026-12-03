@@ -36,7 +36,7 @@ class AcademicApiPermissionTests(APITestCase):
         self.client.force_authenticate(self.student)
         response = self.client.get("/api/academics/classes/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
+        self.assertEqual(len(response.data["results"]), 1)
 
     def test_student_cannot_create_class(self):
         self.client.force_authenticate(self.student)
@@ -55,3 +55,13 @@ class AcademicApiPermissionTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 201)
+
+    def test_academic_year_rejects_end_date_before_start_date(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(
+            "/api/academics/years/",
+            {"name": "Invalid 2027", "start_date": "2027-12-31", "end_date": "2027-01-01"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("end_date", response.data)

@@ -5,7 +5,7 @@ services:
     plan: free
     rootDir: backend
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
-    startCommand: python manage.py migrate && python manage.py bootstrap_superadmin && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+    startCommand: python manage.py migrate && python manage.py createcachetable django_cache && python manage.py bootstrap_superadmin && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
     healthCheckPath: /api/health/
     envVars:
       - key: PYTHON_VERSION
@@ -18,6 +18,20 @@ services:
         value: academiccore-systems-api.onrender.com
       - key: CORS_ALLOWED_ORIGINS
         value: https://academiccore-systems-frontend.onrender.com
+      - key: FRONTEND_BASE_URL
+        value: https://academiccore-systems-frontend.onrender.com
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_PORT
+        value: "587"
+      - key: EMAIL_USE_TLS
+        value: "True"
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
       - key: CSRF_TRUSTED_ORIGINS
         value: https://academiccore-systems-api.onrender.com
       - key: SECURE_SSL_REDIRECT

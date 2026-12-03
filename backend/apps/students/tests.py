@@ -1,8 +1,10 @@
+from datetime import date
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 from apps.accounts.models import User
 from apps.academics.models import AcademicYear, SchoolClass, Section
+from apps.attendance.models import Attendance
 from apps.teachers.models import Teacher
 from .models import Student, StudentEnrollment
 
@@ -31,8 +33,8 @@ class StudentApiTests(APITestCase):
         self.client.force_authenticate(self.student_user)
         response = self.client.get(self.list_url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["admission_number"], self.student.admission_number)
+        self.assertEqual(len(response.data["results"]), 1)
+        self.assertEqual(response.data["results"][0]["admission_number"], self.student.admission_number)
         own = self.client.get(reverse("students:student-detail", args=[self.student.id]))
         other = self.client.get(reverse("students:student-detail", args=[self.other_student.id]))
         self.assertEqual(own.status_code, status.HTTP_200_OK)
@@ -42,6 +44,23 @@ class StudentApiTests(APITestCase):
         self.client.force_authenticate(self.student_user)
         response = self.client.patch(reverse("students:student-detail", args=[self.student.id]), {"guardian_name": "Changed"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+
+    def test_student_with_protected_attendance_records_returns_conflict_on_delete(self):
+        year = AcademicYear.objects.create(
+            name="Delete Protection Year", start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        school_class = SchoolClass.objects.create(name="Delete Protection Class", code="delete-protection")
+        section = Section.objects.create(school_class=school_class, academic_year=year, name="A")
+        Attendance.objects.create(
+            student=self.student, section=section, attendance_date=date(2026, 12, 1),
+            status=Attendance.Status.PRESENT,
+        )
+        self.client.force_authenticate(self.admin)
+        response = self.client.delete(reverse("students:student-detail", args=[self.student.id]))
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn("cannot be deleted", response.data["detail"])
+        self.assertTrue(Student.objects.filter(pk=self.student.pk).exists())
 
     def test_linked_user_must_have_student_role(self):
         self.client.force_authenticate(self.admin)
@@ -78,8 +97,8 @@ class StudentEnrollmentApiTests(APITestCase):
         self.client.force_authenticate(self.student_user)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["student"], self.student.id)
+        self.assertEqual(len(response.data["results"]), 1)
+        self.assertEqual(response.data["results"][0]["student"], self.student.id)
 
     def test_student_cannot_create_enrollment(self):
         self.client.force_authenticate(self.student_user)

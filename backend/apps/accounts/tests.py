@@ -1,8 +1,11 @@
 import os
 from unittest.mock import patch
 
+from django.core.cache import cache
+from django.core import mail
 from django.core.management import call_command
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
+from urllib.parse import urlparse, parse_qs
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIRequestFactory, APITestCase
@@ -212,3 +215,70 @@ class RolePermissionTests(SimpleTestCase):
     def test_unknown_or_missing_role_is_denied(self):
         self.assertFalse(self.has_access(IsTeacher, "unknown"))
         self.assertFalse(self.has_access(IsTeacher, None))
+
+
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+class LoginThrottleTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(
+            email="throttle@example.com", password="Correct-password-123", role=User.Role.STUDENT,
+        )
+
+    def test_login_endpoint_blocks_after_five_failed_attempts_per_minute(self):
+        url = reverse("accounts:token-obtain-pair")
+        for attempt in range(5):
+            response = self.client.post(
+                url, {"email": self.user.email, "password": "wrong-password"}, format="json",
+            )
+            self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED, attempt)
+        blocked = self.client.post(
+            url, {"email": self.user.email, "password": "wrong-password"}, format="json",
+        )
+        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+
+@override_settings(
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    FRONTEND_BASE_URL="https://school.example",
+)
+class PasswordResetApiTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        mail.outbox = []
+        self.password = "Original-password-123!"
+        self.user = User.objects.create_user(
+            email="recover@example.com", password=self.password, role=User.Role.STUDENT,
+        )
+
+    def test_password_reset_request_sends_link_without_revealing_account_state(self):
+        response = self.client.post(
+            "/api/auth/password/reset/request/",
+            {"email": self.user.email},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("reset-password.html?uid=", mail.outbox[0].body)
+
+    def test_password_reset_link_changes_password_and_cannot_be_reused(self):
+        self.client.post(
+            "/api/auth/password/reset/request/",
+            {"email": self.user.email},
+            format="json",
+        )
+        reset_link = mail.outbox[0].body.split("secure link to reset your password:\n", 1)[1].splitlines()[0]
+        query = parse_qs(urlparse(reset_link).query)
+        payload = {
+            "uid": query["uid"][0],
+            "token": query["token"][0],
+            "new_password": "A-new-unique-password-2026!",
+            "confirm_password": "A-new-unique-password-2026!",
+        }
+        response = self.client.post("/api/auth/password/reset/confirm/", payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(payload["new_password"]))
+        reused = self.client.post("/api/auth/password/reset/confirm/", payload, format="json")
+        self.assertEqual(reused.status_code, status.HTTP_400_BAD_REQUEST)

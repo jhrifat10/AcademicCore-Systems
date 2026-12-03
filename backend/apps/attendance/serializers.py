@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.accounts.models import User
+from apps.students.models import StudentEnrollment
 from .models import Attendance
 
 
@@ -42,6 +43,18 @@ class AttendanceSerializer(serializers.ModelSerializer):
             if not year.start_date <= attendance_date <= year.end_date:
                 raise serializers.ValidationError({
                     "attendance_date": "Date must be within the selected section's academic year."
+                })
+
+        if student and section:
+            enrolled = StudentEnrollment.objects.filter(
+                student=student,
+                section=section,
+                academic_year=section.academic_year,
+                status=StudentEnrollment.Status.ACTIVE,
+            ).exists()
+            if not enrolled:
+                raise serializers.ValidationError({
+                    "student": "Student must have an active enrollment in the selected section and academic year."
                 })
 
         if user.role == User.Role.TEACHER and not user.is_superuser:
