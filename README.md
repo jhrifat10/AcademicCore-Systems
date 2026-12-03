@@ -229,7 +229,7 @@ List endpoints retain their legacy array response unless pagination is requested
 
 ## Password reset email configuration
 
-The forgot-password page sends a time-limited reset link. Configure `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`, and `FRONTEND_BASE_URL` in the Render API service environment. Without `EMAIL_HOST`, Django uses its console email backend (useful locally; it does not deliver email). Never commit SMTP credentials.
+The forgot-password page sends a time-limited reset link. Configure `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`, and `FRONTEND_BASE_URL` in the Render API service environment. Without `EMAIL_HOST`, local DEBUG mode uses the console backend for testing; production uses a dummy backend and does not deliver email or expose reset links in logs. Never commit SMTP credentials.
 
 ## Local checks and tests
 
