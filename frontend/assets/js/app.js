@@ -527,7 +527,7 @@ function initStudentsPage(){
     guardian_name:document.getElementById('stuGuardianField').value.trim(),
     guardian_phone:document.getElementById('stuContactField').value.trim(),
     address:document.getElementById('stuAddressField').value.trim(),
-    admission_date:document.getElementById('stuAdmissionDateField').value||null,
+    admission_date:document.getElementById('stuAdmissionDateField').value||undefined,
     status:document.getElementById('stuStatusField').value
   };}
   function showStudentError(error){showToast('error',error.message||'Unable to complete the student request.');}
@@ -540,7 +540,7 @@ function initStudentsPage(){
       document.getElementById('addStudentBtn')?.classList.toggle('d-none',!editable);
       document.getElementById('saveStudentBtn')?.classList.toggle('d-none',!editable);
       studentsTable=$(tableEl).DataTable({data:studentsData,columns:[{data:null},{data:null},{data:null},{data:null},{data:null},{data:null,orderable:false}],
-        columnDefs:[{targets:'_all',render:(v,t,row,meta)=>rowArray(row,editable)[meta.col]}],pageLength:10,lengthMenu:[10,25,50],order:[[1,'asc']],
+        columnDefs:[{targets:'_all',render:(v,t,row,meta)=>meta.col===4&&t!=='display'?row.status:rowArray(row,editable)[meta.col]}],pageLength:10,lengthMenu:[10,25,50],order:[[1,'asc']],
         language:{emptyTable:'No student records found.',search:'',searchPlaceholder:'Search students…'},
         dom:`<'d-flex flex-wrap justify-content-between align-items-center mb-3'f>rt<'d-flex flex-wrap justify-content-between align-items-center mt-3'ip>`});
       if(!editable)studentsTable.columns(5).visible(false);
