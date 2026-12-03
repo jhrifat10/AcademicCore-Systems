@@ -105,6 +105,13 @@ class FeePaymentSerializer(serializers.ModelSerializer):
         )
         read_only_fields = ("id", "receipt_number", "received_by", "received_by_email", "paid_at", "created_at")
 
+    def to_internal_value(self, data):
+        if hasattr(data, "copy"):
+            data = data.copy()
+            if data.get("transaction_reference") == "":
+                data["transaction_reference"] = None
+        return super().to_internal_value(data)
+
     def validate(self, attrs):
         invoice = attrs["invoice"]
         amount = attrs["amount"]
