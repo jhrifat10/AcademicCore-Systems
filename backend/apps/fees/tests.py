@@ -153,3 +153,15 @@ class FeeManagementApiTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["total_collected"], Decimal("500.00"))
         self.assertEqual(response.data["total_outstanding"], Decimal("1000.00"))
+
+    def test_accountant_can_search_active_students_for_invoicing(self):
+        self.client.force_authenticate(self.accountant)
+        response = self.client.get("/api/fees/students/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data[0]["id"], self.student.id)
+        self.assertEqual(response.data[0]["admission_number"], "F-001")
+
+    def test_student_cannot_use_fee_staff_student_lookup(self):
+        self.client.force_authenticate(self.student_user)
+        response = self.client.get("/api/fees/students/")
+        self.assertEqual(response.status_code, 403)
