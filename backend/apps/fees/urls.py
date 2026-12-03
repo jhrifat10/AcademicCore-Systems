@@ -3,10 +3,11 @@ from django.urls import path
 from .views import (
     FeeStructureListCreateView, FeeStructureDetailView,
     FeeInvoiceListCreateView, FeeInvoiceDetailView,
-    FeePaymentListCreateView, FeePaymentDetailView, FeeReportView,
+    FeePaymentListCreateView, FeePaymentDetailView, FeeReportView, FeeStudentLookupView,
 )
 
 urlpatterns = [
+    path("students/", FeeStudentLookupView.as_view(), name="fee-student-lookup"),
     path("structures/", FeeStructureListCreateView.as_view(), name="fee-structure-list"),
     path("structures/<int:pk>/", FeeStructureDetailView.as_view(), name="fee-structure-detail"),
     path("invoices/", FeeInvoiceListCreateView.as_view(), name="fee-invoice-list"),
