@@ -47,6 +47,12 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
             raise serializers.ValidationError({"token": "This password reset link is invalid or expired."})
         if attrs["new_password"] != attrs["confirm_password"]:
             raise serializers.ValidationError({"confirm_password": "Passwords do not match."})
-        password_validation.validate_password(attrs["new_password"], user=user)
+        try:
+            password_validation.validate_password(attrs["new_password"], user=user)
+        except Exception as error:
+            from django.core.exceptions import ValidationError as DjangoValidationError
+            if isinstance(error, DjangoValidationError):
+                raise serializers.ValidationError({"new_password": error.messages})
+            raise
         attrs["user"] = user
         return attrs
