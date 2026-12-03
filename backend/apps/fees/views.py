@@ -12,9 +12,28 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
+from apps.students.models import Student
 from .models import FeeStructure, FeeInvoice, FeePayment
 from .permissions import FeeStructurePermission, InvoicePermission, PaymentPermission, STAFF_ROLES
 from .serializers import FeeStructureSerializer, FeeInvoiceSerializer, FeePaymentSerializer
+
+
+class FeeStudentLookupView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        if not (request.user.is_superuser or request.user.role in STAFF_ROLES):
+            return Response({"detail": "Only fee staff can search students for invoicing."}, status=403)
+        students = Student.objects.filter(status=Student.Status.ACTIVE).select_related("user").order_by("admission_number")
+        return Response([
+            {
+                "id": student.id,
+                "student_name": student.student_name or (student.user.full_name if student.user else ""),
+                "admission_number": student.admission_number,
+                "email": student.user.email if student.user else "",
+            }
+            for student in students
+        ])
 
 
 class FeeStructureListCreateView(generics.ListCreateAPIView):
