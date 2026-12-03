@@ -13,6 +13,7 @@ class Student(models.Model):
         GRADUATED = "graduated", "Graduated"
         TRANSFERRED = "transferred", "Transferred"
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="student_record")
+    student_name = models.CharField(max_length=150, blank=True)
     admission_number = models.CharField(max_length=30, unique=True)
     date_of_birth = models.DateField(null=True, blank=True)
     gender = models.CharField(max_length=10, choices=Gender.choices, blank=True)
@@ -28,8 +29,8 @@ class Student(models.Model):
         indexes = [models.Index(fields=("status",), name="student_status_idx")]
     def __str__(self):
         if self.user:
-            return f"{self.admission_number} - {self.user.full_name or self.user.email}"
-        return self.admission_number
+            return f"{self.admission_number} - {self.student_name or self.user.full_name or self.user.email}"
+        return f"{self.admission_number} - {self.student_name}" if self.student_name else self.admission_number
 
 
 class StudentEnrollment(models.Model):
