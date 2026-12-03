@@ -55,3 +55,15 @@ class AcademicApiPermissionTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 201)
+
+    def test_academic_year_end_must_be_after_start(self):
+        admin = User.objects.create_user(
+            email="year-admin@example.com", password="StrongPass123!", role=User.Role.ADMIN,
+        )
+        self.client.force_authenticate(admin)
+        response = self.client.post("/api/academics/years/", {
+            "name": "Invalid Year", "start_date": "2026-12-31",
+            "end_date": "2026-01-01", "is_current": False,
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("end_date", response.data)

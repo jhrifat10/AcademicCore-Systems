@@ -114,6 +114,25 @@ class DashboardSummaryApiTests(APITestCase):
         self.assertEqual(response.data["profile"]["roll_number"], 1)
         self.assertEqual(response.data["fees"]["outstanding_balance"], Decimal("750.00"))
 
+    def test_student_dashboard_hides_unpublished_results_until_published(self):
+        exam = Exam.objects.create(
+            name="Dashboard Test Exam", academic_year=self.year, school_class=self.school_class,
+            start_date=self.today, end_date=self.today,
+        )
+        exam_subject = ExamSubject.objects.create(
+            exam=exam, subject=self.subject, exam_date=self.today,
+            max_marks=Decimal("100"), pass_marks=Decimal("40"),
+        )
+        ExamResult.objects.create(exam_subject=exam_subject, student=self.student, marks_obtained=Decimal("80"))
+        self.client.force_authenticate(self.student_user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["recent_results"], [])
+        exam.results_published = True
+        exam.save(update_fields=["results_published"])
+        response = self.client.get(self.url)
+        self.assertEqual(len(response.data["recent_results"]), 1)
+
     def test_accountant_receives_finance_metrics(self):
         structure = FeeStructure.objects.create(
             title="Monthly Fee", fee_type=FeeStructure.FeeType.MONTHLY,

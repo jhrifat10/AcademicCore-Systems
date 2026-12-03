@@ -4,7 +4,7 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
 from apps.academics.models import AcademicYear, SchoolClass, Section
-from apps.students.models import Student
+from apps.students.models import Student, StudentEnrollment
 from apps.teachers.models import Teacher
 from .models import Attendance
 
@@ -30,6 +30,9 @@ class AttendanceApiTests(APITestCase):
         self.section = Section.objects.create(
             school_class=self.school_class, academic_year=self.year,
             name="A", class_teacher=self.teacher, capacity=30,
+        )
+        StudentEnrollment.objects.create(
+            student=self.student, academic_year=self.year, section=self.section, roll_number=1,
         )
         self.payload = {
             "student": self.student.id,
@@ -111,3 +114,27 @@ class AttendanceApiTests(APITestCase):
             f"/api/attendance/report/?date=2026-12-01&section={other_section.id}"
         )
         self.assertEqual(response.status_code, 404)
+
+    def test_teacher_cannot_mark_attendance_for_student_not_enrolled_in_section(self):
+        unlinked_user = User.objects.create_user(
+            email="not-enrolled@example.com", password="StrongPass123!", role=User.Role.STUDENT,
+        )
+        unlinked_student = Student.objects.create(user=unlinked_user, admission_number="S-002")
+        self.client.force_authenticate(self.teacher_user)
+        response = self.client.post("/api/attendance/", {
+            **self.payload, "student": unlinked_student.id,
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("active enrollment", str(response.data).lower())
+
+    def test_invalid_attendance_filters_return_400(self):
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.get("/api/attendance/?section=abc").status_code, 400)
+        self.assertEqual(self.client.get("/api/attendance/?date=abc").status_code, 400)
+
+    def test_attendance_list_supports_page_number_pagination(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get("/api/attendance/?page=1")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("results", response.data)
+        self.assertIn("count", response.data)

@@ -204,7 +204,9 @@ class DashboardSummaryView(APIView):
         )
         invoices = FeeInvoice.objects.filter(student=student)
         fee_balances = self._with_invoice_balances(invoices)
-        recent_results = ExamResult.objects.filter(student=student).select_related(
+        recent_results = ExamResult.objects.filter(
+            student=student, exam_subject__exam__results_published=True,
+        ).select_related(
             "exam_subject__exam", "exam_subject__subject",
         ).order_by("-created_at")[:5]
         return {

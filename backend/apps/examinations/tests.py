@@ -133,6 +133,10 @@ class ExaminationManagementApiTests(APITestCase):
         self.client.force_authenticate(self.student_user)
         response = self.client.get("/api/exams/results/")
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 0)
+        self.exam.results_published = True
+        self.exam.save(update_fields=["results_published"])
+        response = self.client.get("/api/exams/results/")
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]["student"], self.student.id)
 
@@ -178,4 +182,29 @@ class ExaminationManagementApiTests(APITestCase):
         Teacher.objects.create(user=other_user, employee_id="LOOKUP-T-001")
         self.client.force_authenticate(other_user)
         response = self.client.get(f"/api/exams/students/?exam_subject={self.exam_subject.id}")
+        self.assertEqual(response.status_code, 403)
+
+    def test_student_cannot_open_unpublished_result_detail(self):
+        self.client.force_authenticate(self.student_user)
+        response = self.client.get(f"/api/exams/results/{self.result.id}/")
+        self.assertEqual(response.status_code, 404)
+
+    def test_admin_can_publish_exam_results(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.patch(
+            f"/api/exams/{self.exam.id}/",
+            {"results_published": True},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.exam.refresh_from_db()
+        self.assertTrue(self.exam.results_published)
+
+    def test_teacher_cannot_publish_exam_results(self):
+        self.client.force_authenticate(self.teacher_user)
+        response = self.client.patch(
+            f"/api/exams/{self.exam.id}/",
+            {"results_published": True},
+            format="json",
+        )
         self.assertEqual(response.status_code, 403)

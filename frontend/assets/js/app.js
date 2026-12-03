@@ -243,6 +243,27 @@ async function apiRequest(path, options = {}, allowRefresh = true) {
   }
   return response.status === 204 ? null : response.json();
 }
+async function apiRequestAll(path) {
+  const rows = [];
+  const initialUrl = new URL(path, ACADEMICCORE_API_BASE);
+  if (!initialUrl.searchParams.has('page') && !initialUrl.searchParams.has('page_size')) {
+    initialUrl.searchParams.set('page', '1');
+  }
+  let nextPath = initialUrl.pathname + initialUrl.search;
+  while (nextPath) {
+    const page = await apiRequest(nextPath);
+    if (Array.isArray(page)) {
+      rows.push(...page);
+      break;
+    }
+    rows.push(...(page.results || []));
+    if (!page.next) break;
+    const nextUrl = new URL(page.next, ACADEMICCORE_API_BASE);
+    nextPath = nextUrl.pathname + nextUrl.search;
+  }
+  return rows;
+}
+
 function initLoginForm() {
   const form = document.getElementById('loginForm');
   if (!form) return;
@@ -275,6 +296,71 @@ function initLoginForm() {
     } catch (error) {
       showToast('error',error.message || 'Unable to sign in.');
     } finally { button.disabled = false; button.innerHTML = original; }
+  });
+}
+
+
+function initPasswordResetForms() {
+  const requestForm = document.getElementById('passwordResetRequestForm');
+  requestForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = requestForm.querySelector('button[type="submit"]');
+    const email = document.getElementById('resetEmail').value.trim();
+    button.disabled = true;
+    try {
+      const response = await fetch(ACADEMICCORE_API_BASE + '/api/auth/password/reset/request/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', Accept: 'application/json'},
+        body: JSON.stringify({email}),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || payload.email?.[0] || 'Unable to request a reset link.');
+      requestForm.reset();
+      showToast('success', payload.detail || 'If the account exists, reset instructions have been sent.');
+    } catch (error) {
+      showToast('error', error.message || 'Unable to request a reset link.');
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  const confirmForm = document.getElementById('passwordResetConfirmForm');
+  confirmForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = confirmForm.querySelector('button[type="submit"]');
+    const params = new URLSearchParams(window.location.search);
+    const uid = params.get('uid');
+    const token = params.get('token');
+    const password = document.getElementById('resetNewPassword').value;
+    const confirmation = document.getElementById('resetConfirmPassword').value;
+    if (!uid || !token) {
+      showToast('error', 'The password reset link is incomplete. Request a new link.');
+      return;
+    }
+    if (password !== confirmation) {
+      showToast('error', 'The passwords do not match.');
+      return;
+    }
+    button.disabled = true;
+    try {
+      const response = await fetch(ACADEMICCORE_API_BASE + '/api/auth/password/reset/confirm/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', Accept: 'application/json'},
+        body: JSON.stringify({uid, token, new_password: password, confirm_password: confirmation}),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const details = Object.values(payload).flatMap(value => Array.isArray(value) ? value : [value]);
+        throw new Error(details.join(' ') || 'This reset link is invalid or expired.');
+      }
+      confirmForm.reset();
+      await Swal.fire({icon: 'success', title: 'Password updated', text: payload.detail || 'You can now sign in.', confirmButtonText: 'Go to sign in'});
+      window.location.href = 'login.html';
+    } catch (error) {
+      showToast('error', error.message || 'Unable to reset password.');
+    } finally {
+      button.disabled = false;
+    }
   });
 }
 
@@ -538,11 +624,11 @@ function initStudentsPage(){
     status:document.getElementById('stuStatusField').value
   };}
   function showStudentError(error){showToast('error',error.message||'Unable to complete the student request.');}
-  async function reloadStudentRows(){const data=await apiRequest('/api/students/');studentsData=Array.isArray(data)?data:(data.results||[]);studentsTable.clear().rows.add(studentsData).draw();}
+  async function reloadStudentRows(){const data=await apiRequestAll('/api/students/');studentsData=Array.isArray(data)?data:(data.results||[]);studentsTable.clear().rows.add(studentsData).draw();}
   async function loadStudents(){
     const tbody=tableEl.querySelector('tbody');tbody.innerHTML='<tr><td colspan="6" class="text-center text-muted py-4">Loading students…</td></tr>';
     try{
-      const [data,profile]=await Promise.all([apiRequest('/api/students/'),apiRequest('/api/auth/me/')]);
+      const [data,profile]=await Promise.all([apiRequestAll('/api/students/'),apiRequest('/api/auth/me/')]);
       studentsData=Array.isArray(data)?data:(data.results||[]);const editable=canManage(profile.role);
       document.getElementById('addStudentBtn')?.classList.toggle('d-none',!editable);
       document.getElementById('saveStudentBtn')?.classList.toggle('d-none',!editable);
@@ -604,11 +690,11 @@ function initTeachersPage(){
   designation:document.getElementById('teachDesignationField').value.trim(),qualification:document.getElementById('teachQualificationField').value.trim(),
   phone:document.getElementById('teachContactField').value.trim(),hire_date:document.getElementById('teachHireDateField').value||null,
   employment_status:document.getElementById('teachStatusField').value,address:document.getElementById('teachAddressField').value.trim()};}
- async function reload(){const d=await apiRequest('/api/teachers/');teachersData=Array.isArray(d)?d:(d.results||[]);teachersTable.clear().rows.add(teachersData).draw();}
+ async function reload(){const d=await apiRequestAll('/api/teachers/');teachersData=Array.isArray(d)?d:(d.results||[]);teachersTable.clear().rows.add(teachersData).draw();}
  async function load(){
   const body=tableEl.querySelector('tbody');body.innerHTML='<tr><td colspan="5" class="text-center py-4">Loading teachers…</td></tr>';
   try{
-   const [d,me]=await Promise.all([apiRequest('/api/teachers/'),apiRequest('/api/auth/me/')]);teachersData=Array.isArray(d)?d:(d.results||[]);
+   const [d,me]=await Promise.all([apiRequestAll('/api/teachers/'),apiRequest('/api/auth/me/')]);teachersData=Array.isArray(d)?d:(d.results||[]);
    const canEdit=editable(me.role);document.getElementById('addTeacherBtn')?.classList.toggle('d-none',!canEdit);document.getElementById('saveTeacherBtn')?.classList.toggle('d-none',!canEdit);
    teachersTable=$(tableEl).DataTable({data:teachersData,columns:[{data:null},{data:null},{data:null},{data:null},{data:null,orderable:false}],
     columnDefs:[{targets:'_all',render:(v,type,t,meta)=>meta.col===3&&type!=='display'?t.employment_status:row(t,canEdit)[meta.col]}],
@@ -667,7 +753,7 @@ function initAttendancePage(){
  async function loadSections(){
   const [me,data]=await Promise.all([apiRequest('/api/auth/me/'),apiRequest('/api/academics/sections/')]);profile=me;sections=getRows(data);
   if(me.role==='teacher'){
-   const own=getRows(await apiRequest('/api/teachers/'));const teacherId=own[0]?.id;sections=sections.filter(s=>s.class_teacher===teacherId);
+   const own=getRows(await apiRequestAll('/api/teachers/'));const teacherId=own[0]?.id;sections=sections.filter(s=>s.class_teacher===teacherId);
   }else if(!['admin','super_admin'].includes(me.role)){throw new Error('Your account does not have permission to manage attendance.');}
   sectionSelect.innerHTML='<option value="">Select a section</option>'+sections.map(s=>`<option value="${s.id}">${escape(sectionTitle(s))}</option>`).join('');
   if(sections.length===1)sectionSelect.value=String(sections[0].id);
@@ -880,11 +966,11 @@ function initFeesPage(){
   try{
    me=await apiRequest('/api/auth/me/');const staff=staffRoles.includes(me.role);
    ['feeStructureForm','invoiceForm','paymentForm'].forEach(id=>document.getElementById(id)?.classList.toggle('d-none',!staff));
-   const structurePromise=apiRequest('/api/fees/structures/');
-   const invoicePromise=me.role==='student'?apiRequest('/api/fees/invoices/'):staff?apiRequest('/api/fees/invoices/'):Promise.resolve([]);
-   const paymentPromise=me.role==='student'?apiRequest('/api/fees/payments/'):staff?apiRequest('/api/fees/payments/'):Promise.resolve([]);
+   const structurePromise=apiRequestAll('/api/fees/structures/');
+   const invoicePromise=me.role==='student'?apiRequestAll('/api/fees/invoices/'):staff?apiRequestAll('/api/fees/invoices/'):Promise.resolve([]);
+   const paymentPromise=me.role==='student'?apiRequestAll('/api/fees/payments/'):staff?apiRequestAll('/api/fees/payments/'):Promise.resolve([]);
    const requests=[structurePromise,invoicePromise,paymentPromise];
-   if(staff)requests.push(apiRequest('/api/fees/reports/summary/'),apiRequest('/api/fees/students/'),apiRequest('/api/academics/classes/'),apiRequest('/api/academics/years/'));
+   if(staff)requests.push(apiRequest('/api/fees/reports/summary/'),apiRequest('/api/fees/students/'),apiRequestAll('/api/academics/classes/'),apiRequestAll('/api/academics/years/'));
    const data=await Promise.all(requests);structures=getRows(data[0]);invoices=getRows(data[1]);payments=getRows(data[2]);
    renderStructures();renderInvoices();renderPayments();
    if(staff){
@@ -924,7 +1010,7 @@ function initExaminationsPage(){
   }catch(err){setOptions('resultStudent',[],'No students available',()=> '');showToast('error',err.message);}
  }
  function render(){
-  examsBody.innerHTML=exams.map(x=>`<tr><td>${safe(x.name)}</td><td>${safe(x.class_name)}</td><td>${safe(x.academic_year_name)}</td><td>${safe(x.start_date)} – ${safe(x.end_date)}</td><td>${safe(x.status)}</td></tr>`).join('')||'<tr><td colspan="5">No exams found.</td></tr>';
+  examsBody.innerHTML=exams.map(x=>`<tr><td>${safe(x.name)}</td><td>${safe(x.class_name)}</td><td>${safe(x.academic_year_name)}</td><td>${safe(x.start_date)} – ${safe(x.end_date)}</td><td>${safe(x.status)}</td><td><span class="badge-status ${x.results_published?'badge-active':'badge-inactive'}">${x.results_published?'Published':'Not published'}</span> ${adminRoles.includes(me.role)?`<button type="button" class="btn btn-sm btn-outline-brand ms-2" data-publish-id="${x.id}" data-published="${x.results_published?'true':'false'}">${x.results_published?'Unpublish':'Publish'}</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6">No exams found.</td></tr>';
   document.getElementById('scheduleBody').innerHTML=schedules.map(x=>`<tr><td>${safe(x.exam_name)}</td><td>${safe(x.subject_name)}</td><td>${safe(x.exam_date)}</td><td>${safe(x.start_time||'—')} – ${safe(x.end_time||'—')}</td><td>${safe(x.max_marks)} / ${safe(x.pass_marks)}</td></tr>`).join('')||'<tr><td colspan="5">No subject schedules found.</td></tr>';
   document.getElementById('resultsBody').innerHTML=results.map(x=>`<tr><td>${safe(x.student_name||x.admission_number)}</td><td>${safe(x.exam_name)}</td><td>${safe(x.subject_name)}</td><td>${safe(x.marks_obtained)} / ${safe(x.max_marks)}</td><td>${safe(x.percentage)}%</td><td><strong>${safe(x.grade)}</strong></td><td>${safe(x.grade_point)}</td><td><span class="badge-status ${x.is_passed?'badge-active':'badge-inactive'}">${x.is_passed?'Passed':'Failed'}</span></td></tr>`).join('')||'<tr><td colspan="8">No results found.</td></tr>';
   const examOpts=exams.map(x=>`<option value="${x.id}">${safe(x.name)} — ${safe(x.class_name)}</option>`).join('');
@@ -937,11 +1023,11 @@ function initExaminationsPage(){
    me=await apiRequest('/api/auth/me/');const admin=adminRoles.includes(me.role),canEnter=admin||me.role==='teacher';
    ['examForm','examSubjectForm'].forEach(id=>document.getElementById(id).classList.toggle('d-none',!admin));
    document.getElementById('resultForm').classList.toggle('d-none',!canEnter);
-   const req=[apiRequest('/api/exams/'),apiRequest('/api/exams/subjects/'),apiRequest('/api/exams/results/')];
-   if(admin)req.push(apiRequest('/api/academics/years/'),apiRequest('/api/academics/classes/'),apiRequest('/api/academics/subjects/'));
+   const req=[apiRequestAll('/api/exams/'),apiRequestAll('/api/exams/subjects/'),apiRequestAll('/api/exams/results/')];
+   if(admin)req.push(apiRequestAll('/api/academics/years/'),apiRequestAll('/api/academics/classes/'),apiRequestAll('/api/academics/subjects/'));
    const d=await Promise.all(req);exams=getRows(d[0]);schedules=getRows(d[1]);results=getRows(d[2]);
    if(admin){years=getRows(d[3]);classes=getRows(d[4]);subjects=getRows(d[5]);setOptions('examYear',years,'Choose academic year',x=>`<option value="${x.id}">${safe(x.name)}</option>`);setOptions('examClass',classes,'Choose class',x=>`<option value="${x.id}">${safe(x.name)}</option>`);}
-   else{subjects=getRows(await apiRequest('/api/academics/subjects/'));if(me.role==='teacher'){const own=getRows(await apiRequest('/api/teachers/'));const teacher=own[0];subjects=subjects.filter(x=>(x.teachers||[]).includes(teacher?.id));schedules=schedules.filter(x=>subjects.some(s=>s.id===x.subject));results=results.filter(x=>schedules.some(s=>s.id===x.exam_subject));}}
+   else{subjects=getRows(await apiRequestAll('/api/academics/subjects/'));if(me.role==='teacher'){const own=getRows(await apiRequestAll('/api/teachers/'));const teacher=own[0];subjects=subjects.filter(x=>(x.teachers||[]).includes(teacher?.id));schedules=schedules.filter(x=>subjects.some(s=>s.id===x.subject));results=results.filter(x=>schedules.some(s=>s.id===x.exam_subject));}}
    render();
    if(me.role==='student'){document.getElementById('examReport').textContent='Result reports are available to administrators and assigned teachers.';document.getElementById('resultForm').classList.add('d-none');}
   }catch(err){showToast('error',err.message);examsBody.innerHTML=`<tr><td colspan="5" class="text-danger">${safe(err.message)}</td></tr>`;}
@@ -954,6 +1040,16 @@ function initExaminationsPage(){
  document.getElementById('resultForm')?.addEventListener('submit',async e=>{e.preventDefault();const p={exam_subject:Number(document.getElementById('resultExamSubject').value),student:Number(document.getElementById('resultStudent').value),marks_obtained:document.getElementById('resultMarks').value,remarks:document.getElementById('resultRemarks').value.trim()};
   try{await apiRequest('/api/exams/results/',{method:'POST',body:JSON.stringify(p)});e.target.reset();await load();showToast('success','Marks saved. Grade and GPA calculated automatically.');}catch(err){showToast('error',err.message);}});
  async function loadReport(){const id=document.getElementById('reportExam').value;if(!id)return;try{const d=await apiRequest(`/api/exams/${id}/report/`);document.getElementById('examReport').innerHTML=`<div class="fw-semibold mb-2">${safe(d.exam_name)}</div><div class="table-responsive"><table class="table"><thead><tr><th>Subject</th><th>Students</th><th>Passed</th><th>Failed</th><th>Average</th><th>Highest</th><th>Lowest</th></tr></thead><tbody>${(d.subjects||[]).map(x=>`<tr><td>${safe(x.subject)}</td><td>${x.total_students}</td><td>${x.passed}</td><td>${x.failed}</td><td>${safe(x.average_marks)}</td><td>${safe(x.highest_marks??'—')}</td><td>${safe(x.lowest_marks??'—')}</td></tr>`).join('')||'<tr><td colspan="7">No result records.</td></tr>'}</tbody></table></div>`;}catch(err){document.getElementById('examReport').textContent=err.message;}}
+
+ examsBody.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-publish-id]');if(!button)return;
+  const examId=button.dataset.publishId,publish=button.dataset.published!=='true';
+  button.disabled=true;
+  try{
+   await apiRequest('/api/exams/'+examId+'/',{method:'PATCH',body:JSON.stringify({results_published:publish})});
+   await load();showToast('success',publish?'Exam results published.':'Exam results unpublished.');
+  }catch(error){button.disabled=false;showToast('error',error.message);}
+ });
  document.getElementById('reportExam')?.addEventListener('change',loadReport);document.getElementById('refreshExamsBtn')?.addEventListener('click',load);load();
 }
 
@@ -1002,6 +1098,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (typeof AOS !== 'undefined') AOS.init({ duration: 600, once: true, offset: 30 });
 
   initLoginForm();
+  initPasswordResetForms();
   initDashboardPage();
   document.querySelectorAll('[data-logout]').forEach((link) => link.addEventListener('click', (event) => {
     event.preventDefault();
