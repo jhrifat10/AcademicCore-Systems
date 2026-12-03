@@ -1,8 +1,9 @@
 import os
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.core.management import call_command
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIRequestFactory, APITestCase
@@ -212,3 +213,24 @@ class RolePermissionTests(SimpleTestCase):
     def test_unknown_or_missing_role_is_denied(self):
         self.assertFalse(self.has_access(IsTeacher, "unknown"))
         self.assertFalse(self.has_access(IsTeacher, None))
+
+
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+class LoginThrottleTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(
+            email="throttle@example.com", password="Correct-password-123", role=User.Role.STUDENT,
+        )
+
+    def test_login_endpoint_blocks_after_five_failed_attempts_per_minute(self):
+        url = reverse("accounts:token-obtain-pair")
+        for attempt in range(5):
+            response = self.client.post(
+                url, {"email": self.user.email, "password": "wrong-password"}, format="json",
+            )
+            self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED, attempt)
+        blocked = self.client.post(
+            url, {"email": self.user.email, "password": "wrong-password"}, format="json",
+        )
+        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
