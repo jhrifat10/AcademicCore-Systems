@@ -74,6 +74,68 @@ class AuthenticationApiTests(APITestCase):
         self.assertEqual(response.data["email"], self.user.email)
         self.assertEqual(response.data["role"], User.Role.TEACHER)
 
+    def test_profile_can_be_retrieved_and_updated_without_changing_email_or_role(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.patch(
+            reverse("accounts:profile"),
+            {"first_name": "Updated", "phone": "+8801700000000", "bio": "School teacher"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, "Updated")
+        self.assertEqual(self.user.phone, "+8801700000000")
+        self.assertEqual(self.user.bio, "School teacher")
+        self.assertEqual(self.user.email, "teacher@example.com")
+        self.assertEqual(self.user.role, User.Role.TEACHER)
+
+    def test_notification_preferences_are_persisted(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.patch(
+            reverse("accounts:profile"),
+            {"email_fee_notifications": False, "sms_notifications": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.email_fee_notifications)
+        self.assertTrue(self.user.sms_notifications)
+
+    def test_password_change_requires_current_password_and_updates_password(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(
+            reverse("accounts:password-change"),
+            {
+                "current_password": self.password,
+                "new_password": "New-unique-password-2026!",
+                "confirm_password": "New-unique-password-2026!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("New-unique-password-2026!"))
+        self.assertFalse(self.user.check_password(self.password))
+
+    def test_password_change_rejects_wrong_current_password(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(
+            reverse("accounts:password-change"),
+            {
+                "current_password": "wrong-password",
+                "new_password": "New-unique-password-2026!",
+                "confirm_password": "New-unique-password-2026!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.password))
+
 
 class RolePermissionTests(SimpleTestCase):
     def setUp(self):
