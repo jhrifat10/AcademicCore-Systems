@@ -25,7 +25,7 @@ jobs:
           --health-retries 5
     env:
       DJANGO_SECRET_KEY: ci-only-secret-key-with-more-than-thirty-two-characters
-      DJANGO_DEBUG: "False"
+      DJANGO_DEBUG: "True"
       DB_NAME: academiccore_test
       DB_USER: postgres
       DB_PASSWORD: postgres
