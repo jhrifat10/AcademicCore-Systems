@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.accounts.models import User
+from apps.students.models import StudentEnrollment
 from .models import Attendance
 
 
