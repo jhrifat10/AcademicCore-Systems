@@ -283,6 +283,8 @@ function initResetPasswordForm() {
   const form = document.getElementById('resetPasswordForm');
   if (!form) return;
   const params = new URLSearchParams(window.location.search);
+  // Keep the one-time reset token out of the address bar and subsequent referrers.
+  window.history.replaceState({}, document.title, window.location.pathname);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const newPassword = document.getElementById('newResetPassword').value;
