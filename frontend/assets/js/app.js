@@ -630,26 +630,77 @@ function initTeachersPage(){
 }
 
 /* ------------------------------------------------------------------- *
- * 11. ATTENDANCE PAGE
+ * 11. ATTENDANCE — live API, enrollments, save and reporting
  * ------------------------------------------------------------------- */
-function initAttendancePage() {
-  const list = document.getElementById('attendanceList');
-  if (!list) return;
-
-  list.querySelectorAll('.att-choice .btn').forEach((btn) => {
-    btn.addEventListener('click', function () {
-      this.parentElement.querySelectorAll('.btn').forEach((b) => {
-        b.classList.remove('btn-teal', 'btn-brand', 'btn-outline-brand');
-        b.classList.add('btn-outline-brand');
-      });
-      if (this.dataset.status === 'present') { this.classList.remove('btn-outline-brand'); this.classList.add('btn-teal'); }
-      if (this.dataset.status === 'absent') { this.classList.remove('btn-outline-brand'); this.classList.add('btn-brand'); }
-    });
-  });
-
-  document.getElementById('saveAttendanceBtn')?.addEventListener('click', () => {
-    showToast('success', 'Attendance saved for ' + (document.getElementById('attClassSelect')?.value || 'class'));
-  });
+function initAttendancePage(){
+ const list=document.getElementById('attendanceList');if(!list)return;
+ const sectionSelect=document.getElementById('attClassSelect'),dateField=document.getElementById('attDateField');
+ const report=document.getElementById('attendanceReport'),count=document.getElementById('attendanceCount');
+ let sections=[],enrollments=[],existing=[],profile=null;
+ const today=new Date();dateField.value=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
+ const getRows=(d)=>Array.isArray(d)?d:(d.results||[]);
+ const statusText={present:'Present',absent:'Absent',late:'Late',excused:'Excused'};
+ const escape=studentEscape;
+ function sectionTitle(s){return `${s.class_name||'Class'} — ${s.name} (${s.academic_year_name||''})`;}
+ function render(){
+  const map=new Map(existing.map(x=>[x.student,x]));
+  list.innerHTML=enrollments.map(en=>{
+   const old=map.get(en.student),value=old?.status||'present';
+   return `<div class="attendance-row" data-student="${en.student}" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--border-color,#e8eaf0)">
+    <div class="flex-grow-1"><div class="fw-semibold">${escape(en.student_name||('Student '+en.admission_number))}</div><div class="small text-mute">${escape(en.admission_number||'')} · Roll ${escape(en.roll_number)}</div></div>
+    <div class="att-choice d-flex flex-wrap gap-1">${Object.entries(statusText).map(([key,label])=>`<button type="button" class="btn btn-sm ${value===key?(key==='present'?'btn-teal':key==='absent'?'btn-brand':'btn-outline-brand'):'btn-outline-brand'}" data-status="${key}" aria-pressed="${value===key}">${label}</button>`).join('')}</div>
+   </div>`;
+  }).join('')||'<div class="text-center text-muted py-4">No active enrollments found for this section.</div>';
+  count.textContent=enrollments.length+' students';
+  list.querySelectorAll('.att-choice button').forEach(btn=>btn.addEventListener('click',()=>{
+   const group=btn.parentElement;group.querySelectorAll('button').forEach(b=>{b.className='btn btn-sm btn-outline-brand';b.setAttribute('aria-pressed','false');});
+   const key=btn.dataset.status;btn.className='btn btn-sm '+(key==='present'?'btn-teal':key==='absent'?'btn-brand':'btn-outline-brand');btn.setAttribute('aria-pressed','true');
+  }));
+ }
+ async function loadSections(){
+  const [me,data]=await Promise.all([apiRequest('/api/auth/me/'),apiRequest('/api/academics/sections/')]);profile=me;sections=getRows(data);
+  if(me.role==='teacher'){
+   const own=getRows(await apiRequest('/api/teachers/'));const teacherId=own[0]?.id;sections=sections.filter(s=>s.class_teacher===teacherId);
+  }else if(!['admin','super_admin'].includes(me.role)){throw new Error('Your account does not have permission to manage attendance.');}
+  sectionSelect.innerHTML='<option value="">Select a section</option>'+sections.map(s=>`<option value="${s.id}">${escape(sectionTitle(s))}</option>`).join('');
+  if(sections.length===1)sectionSelect.value=String(sections[0].id);
+ }
+ async function loadAttendance(){
+  const section=sectionSelect.value,date=dateField.value;if(!section||!date){showToast('error','Select a section and date.');return;}
+  list.innerHTML='<div class="text-center text-muted py-4">Loading attendance…</div>';
+  try{
+   const [enr,records]=await Promise.all([apiRequest('/api/students/enrollments/?section='+encodeURIComponent(section)+'&status=active'),apiRequest('/api/attendance/?section='+encodeURIComponent(section)+'&date='+encodeURIComponent(date))]);
+   enrollments=getRows(enr);existing=getRows(records);render();await loadReport();
+  }catch(err){list.innerHTML=`<div class="text-danger py-3">${escape(err.message)}</div>`;showToast('error',err.message);}
+ }
+ async function saveAttendance(){
+  const section=Number(sectionSelect.value),date=dateField.value;if(!section||!date||!enrollments.length){showToast('error','Load a section with students before saving.');return;}
+  const btn=document.getElementById('saveAttendanceBtn');btn.disabled=true;let saved=0,failed=[];
+  try{
+   const oldMap=new Map(existing.map(x=>[x.student,x]));
+   for(const en of enrollments){
+    const row=list.querySelector(`.attendance-row[data-student="${en.student}"]`),selected=row?.querySelector('[aria-pressed="true"]');
+    if(!selected){failed.push(en.admission_number);continue;}
+    const payload={student:en.student,section,attendance_date:date,status:selected.dataset.status};
+    try{const old=oldMap.get(en.student);await apiRequest(old?`/api/attendance/${old.id}/`:'/api/attendance/',{method:old?'PATCH':'POST',body:JSON.stringify(payload)});saved++;}
+    catch(err){failed.push(en.admission_number+': '+err.message);}
+   }
+   showToast(failed.length?'warning':'success',`${saved} attendance record(s) saved.${failed.length?' '+failed.length+' failed.':''}`);
+   await loadAttendance();
+   if(failed.length)report.innerHTML='<div class="text-danger small">Could not save: '+failed.map(escape).join(', ')+'</div>';
+  }catch(err){showToast('error',err.message);}finally{btn.disabled=false;}
+ }
+ async function loadReport(){
+  const section=sectionSelect.value,date=dateField.value;if(!section||!date)return;
+  try{const d=await apiRequest(`/api/attendance/report/?section=${encodeURIComponent(section)}&date=${encodeURIComponent(date)}`);
+   report.innerHTML=`<div class="row g-3">${[['Total',d.total],['Present',d.present],['Absent',d.absent],['Late',d.late],['Excused',d.excused]].map(([k,v])=>`<div class="col-6 col-md"><div class="p-3 rounded border"><div class="small text-muted">${k}</div><div class="fs-4 fw-bold">${v}</div></div></div>`).join('')}</div>`;
+  }catch(err){report.innerHTML=`<div class="text-muted small">${escape(err.message)}</div>`;}
+ }
+ document.getElementById('loadAttendanceBtn')?.addEventListener('click',loadAttendance);
+ document.getElementById('saveAttendanceBtn')?.addEventListener('click',saveAttendance);
+ document.getElementById('loadAttendanceReportBtn')?.addEventListener('click',loadReport);
+ sectionSelect.addEventListener('change',loadAttendance);
+ loadSections().then(()=>{if(sectionSelect.value)loadAttendance();}).catch(err=>{list.innerHTML=`<div class="text-danger py-3">${escape(err.message)}</div>`;showToast('error',err.message);});
 }
 
 /* ------------------------------------------------------------------- *
