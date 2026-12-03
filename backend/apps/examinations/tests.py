@@ -133,13 +133,13 @@ class ExaminationManagementApiTests(APITestCase):
         self.client.force_authenticate(self.student_user)
         hidden = self.client.get("/api/exams/results/")
         self.assertEqual(hidden.status_code, 200)
-        self.assertEqual(len(hidden.data), 0)
+        self.assertEqual(len(hidden.data["results"]), 0)
 
         self.exam.results_published = True
         self.exam.save(update_fields=["results_published"])
         visible = self.client.get("/api/exams/results/")
         self.assertEqual(visible.status_code, 200)
-        self.assertEqual(len(visible.data), 1)
+        self.assertEqual(len(visible.data["results"]), 1)
         self.assertEqual(visible.data[0]["student"], self.student.id)
 
     def test_student_cannot_enter_or_update_marks(self):
