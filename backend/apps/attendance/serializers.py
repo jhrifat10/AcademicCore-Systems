@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.accounts.models import User
+from apps.students.models import StudentEnrollment
 from .models import Attendance
 
 
@@ -49,6 +50,18 @@ class AttendanceSerializer(serializers.ModelSerializer):
             if not teacher or not section or section.class_teacher_id != teacher.id:
                 raise serializers.ValidationError({
                     "section": "Teachers can only manage attendance for their assigned sections."
+                })
+
+        if student and section:
+            enrolled = StudentEnrollment.objects.filter(
+                student=student,
+                academic_year=section.academic_year,
+                section=section,
+                status=StudentEnrollment.Status.ACTIVE,
+            ).exists()
+            if not enrolled:
+                raise serializers.ValidationError({
+                    "student": "Student must have an active enrollment in the selected section."
                 })
 
         if student and section and attendance_date:
