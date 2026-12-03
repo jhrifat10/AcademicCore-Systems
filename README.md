@@ -29,6 +29,7 @@ AcademicCore-Systems/
 │   └── requirements.txt
 ├── docs/
 ├── .github/workflows/        # Automated backend checks
+├── render.yaml               # Render frontend/API/PostgreSQL blueprint
 ├── .env.example
 ├── .gitignore
 └── README.md
