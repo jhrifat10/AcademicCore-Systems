@@ -16,7 +16,8 @@ class UserAdmin(BaseUserAdmin):
     readonly_fields = ("last_login", "date_joined")
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        ("Personal information", {"fields": ("first_name", "last_name")}),
+        ("Personal information", {"fields": ("first_name", "last_name", "phone", "bio")}),
+        ("Notification preferences", {"fields": ("email_fee_notifications", "attendance_summary_notifications", "sms_notifications")}),
         ("Access", {"fields": ("role", "is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
         ("Important dates", {"fields": ("last_login", "date_joined")}),
     )
