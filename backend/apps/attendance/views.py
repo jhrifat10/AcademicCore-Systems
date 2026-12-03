@@ -1,5 +1,5 @@
-from django.db.models import Q
-from rest_framework import generics
+from django.utils.dateparse import parse_date
+from rest_framework import generics, serializers
 
 from apps.accounts.models import User
 from .models import Attendance
@@ -32,11 +32,18 @@ class AttendanceListCreateView(generics.ListCreateAPIView):
         date_value = self.request.query_params.get("date")
         student_id = self.request.query_params.get("student")
         if section_id:
-            queryset = queryset.filter(section_id=section_id)
+            if not section_id.isdigit() or int(section_id) < 1:
+                raise serializers.ValidationError({"section": "Provide a valid positive section ID."})
+            queryset = queryset.filter(section_id=int(section_id))
         if date_value:
-            queryset = queryset.filter(attendance_date=date_value)
+            parsed_date = parse_date(date_value)
+            if parsed_date is None:
+                raise serializers.ValidationError({"date": "Provide a valid date in YYYY-MM-DD format."})
+            queryset = queryset.filter(attendance_date=parsed_date)
         if student_id and (user.is_superuser or user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN)):
-            queryset = queryset.filter(student_id=student_id)
+            if not student_id.isdigit() or int(student_id) < 1:
+                raise serializers.ValidationError({"student": "Provide a valid positive student ID."})
+            queryset = queryset.filter(student_id=int(student_id))
         return queryset
 
     def perform_create(self, serializer):
@@ -95,7 +102,9 @@ class AttendanceReportView(APIView):
         if user.role == User.Role.TEACHER and not user.is_superuser:
             teacher = getattr(user, "teacher_record", None)
             sections = sections.filter(class_teacher=teacher) if teacher else sections.none()
-        section = get_object_or_404(sections, pk=section_id)
+        if not section_id.isdigit() or int(section_id) < 1:
+            return Response({"section": "Provide a valid positive section ID."}, status=400)
+        section = get_object_or_404(sections, pk=int(section_id))
 
         records = Attendance.objects.filter(section=section, attendance_date=report_date)
         summary = {
