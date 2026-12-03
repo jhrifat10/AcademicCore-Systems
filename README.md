@@ -13,6 +13,8 @@ AcademicCore-Systems/
 │   ├── students.html
 │   ├── teachers.html
 │   ├── attendance.html
+│   ├── fees.html
+│   ├── examinations.html
 │   ├── settings.html
 │   └── assets/
 │       ├── css/style.css
@@ -41,7 +43,7 @@ AcademicCore-Systems/
 
 ## Frontend
 
-Serve the `frontend/` directory with VS Code Live Server (default port `5500`) and run the Django API at `http://127.0.0.1:8000`. The Login page obtains JWT tokens from the backend, the Dashboard loads role-specific live metrics from `/api/dashboard/summary/`, and Student Management uses the authenticated Student CRUD API. Teacher, Attendance and Settings pages are still being integrated and may continue to use demo/in-memory data.
+Serve the `frontend/` directory with VS Code Live Server (default port `5500`) and run the Django API at `http://127.0.0.1:8000`. The Login page obtains JWT tokens from the backend and the Dashboard loads role-specific live metrics from `/api/dashboard/summary/`. Student, Teacher, Attendance, Fee and Examination pages now use authenticated Django REST APIs. The Settings page still contains frontend-only preference/profile controls. The frontend selects the local API on localhost and the configured Render API host on deployed domains; `window.ACADEMICCORE_API_URL` can override it.
 
 ## Backend setup
 
@@ -125,7 +127,7 @@ All endpoints require JWT authentication.
 | PUT/PATCH | `/api/teachers/{id}/` | Admin |
 | DELETE | `/api/teachers/{id}/` | Admin |
 
-Teacher fields: optional linked account, unique employee ID, designation, qualification, phone, hire date, employment status and address. The linked account must have the Teacher role.
+Teacher fields: optional linked account, independent teacher name, unique employee ID, designation, qualification, phone, hire date, employment status and address. The linked account must have the Teacher role.
 
 ## Academic Management API
 
@@ -173,6 +175,7 @@ All endpoints require JWT authentication. Administrators and Accountants can man
 | GET/POST | `/api/fees/payments/` | Payment history and payment recording |
 | GET | `/api/fees/payments/{id}/` | Payment receipt details |
 | GET | `/api/fees/reports/summary/?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD` | Collection, invoiced amount, outstanding balance and monthly collection summary |
+| GET | `/api/fees/students/` | Minimal active-student lookup for authorized fee staff when generating invoices |
 
 Fee structures support monthly tuition, admission, examination, transport and other fees. Monthly fee structures require a due day from 1 to 28. Invoice generation snapshots the structure amount, uses the first day of the billing month, and prevents duplicate invoices for the same student, fee structure and month. Payments support cash, bank transfer, mobile banking, card and other methods. Partial payments are supported, overpayments are rejected, and each successful payment receives a unique receipt number. Payment records are read-only after creation; invoice financial details cannot be changed after a payment has been recorded.
 
@@ -193,6 +196,7 @@ All endpoints require JWT authentication. Admin and Super Admin manage exam sche
 | GET/POST | `/api/exams/results/` | View or enter student marks |
 | GET/PUT/PATCH/DELETE | `/api/exams/results/{id}/` | Result details and permitted updates |
 | GET | `/api/exams/{id}/report/` | Subject-wise pass/fail, average, highest and lowest marks |
+| GET | `/api/exams/students/?exam_subject={id}` | Student lookup scoped to the selected subject for Admin or assigned Teacher marks entry |
 
 Exam subjects validate the exam date, subject-to-class assignment, maximum marks and pass marks. Result entry validates that the student has an active enrollment in the exam's class and academic year, prevents duplicate results, and rejects marks above the maximum. Percentage, grade, grade point and pass/fail status are calculated automatically.
 
@@ -229,6 +233,27 @@ python backend/manage.py test apps.accounts apps.students apps.teachers apps.aca
 
 Configure a reachable PostgreSQL database in `.env` before running these commands. A GitHub Actions workflow also runs the checks and tests against PostgreSQL on pushes and pull requests.
 
+## Deployment (Render)
+
+A Render Blueprint is provided in `render.yaml`. It describes:
+- A Django API web service (`academiccore-systems-api`) using Gunicorn and WhiteNoise.
+- A static frontend site (`academiccore-systems-frontend`).
+- A managed PostgreSQL database (`academiccore-db`).
+- Production environment variables, CORS/CSRF origins, HTTPS redirect and a health-check endpoint.
+
+Deployment steps:
+1. Push the branch/PR changes to GitHub and create or review the Render Blueprint from `render.yaml`.
+2. Confirm the generated PostgreSQL database and both services. Render provisions the `DATABASE_URL`; never paste credentials into source code.
+3. Wait for the API health check at `https://academiccore-systems-api.onrender.com/api/health/`.
+4. Open the Django service Shell and create the first administrator with `python manage.py createsuperuser`.
+5. Sign in through the static frontend at `https://academiccore-systems-frontend.onrender.com`.
+6. Add academic years, classes, sections, subjects, user accounts, students and enrollments in Django Admin before testing attendance, fees and examinations.
+7. Verify login, role permissions, student CRUD, attendance, invoice/payment flows, exam marks and reports using real test accounts.
+
+The frontend defaults to the local Django URL on `localhost`/ `127.0.0.1` and the Render API URL on deployed hosts. To use another API host, set `window.ACADEMICCORE_API_URL` before `app.js` loads.
+
+The blueprint is deployment configuration, not proof of a live deployment. Production service creation requires the repository owner's Render account and confirmation of the database plan. The free PostgreSQL tier may have provider-specific expiry/availability limits; review Render's current plan details before using it for real school data. Back up production data and use a paid managed database for critical records.
+
 ## Current implementation status
 
 - [x] Frontend/backend project structure
@@ -246,7 +271,13 @@ Configure a reachable PostgreSQL database in `.env` before running these command
 - [x] Examination schedules, subject schedules, marks entry, grade calculation, result reports and access-control tests
 - [x] Role-aware dashboard summary API with live school, attendance, finance and academic metrics
 - [ ] Local PostgreSQL runtime verification
-- [ ] Remaining Teacher, Attendance and Settings frontend-to-backend integration
+- [x] Teacher Management frontend integration with live CRUD, search, status filter and exports
+- [x] Attendance frontend integration with section enrollments, daily status saving and reports
+- [x] Fee Management frontend integration with fee structures, invoices, payments and due reports
+- [x] Examination frontend integration with exam schedules, subject schedules, marks entry, calculated grades and reports
+- [x] Render deployment blueprint for frontend, Django API and managed PostgreSQL
+- [ ] Settings profile/preferences API integration
+- [ ] Final live deployment and post-deployment smoke test
 
 ## Security
 
