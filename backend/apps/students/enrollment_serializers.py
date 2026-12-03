@@ -4,7 +4,10 @@ from .models import StudentEnrollment
 
 
 class StudentEnrollmentSerializer(serializers.ModelSerializer):
-    student_name = serializers.CharField(source="student.user.full_name", read_only=True, default="")
+    student_name = serializers.SerializerMethodField()
+
+    def get_student_name(self, obj):
+        return obj.student.student_name or (obj.student.user.full_name if obj.student.user else "")
     admission_number = serializers.CharField(source="student.admission_number", read_only=True)
     class_name = serializers.CharField(source="section.school_class.name", read_only=True)
     section_name = serializers.CharField(source="section.name", read_only=True)
