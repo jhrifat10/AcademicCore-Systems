@@ -130,6 +130,6 @@ class StudentEnrollmentApiTests(APITestCase):
 
     def test_student_list_supports_page_number_pagination(self):
         self.client.force_authenticate(self.admin)
-        response = self.client.get(self.list_url + "?page=1")
+        response = self.client.get("/api/students/?page=1")
         self.assertEqual(response.status_code, 200)
         self.assertIn("results", response.data)
