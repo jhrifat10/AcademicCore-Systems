@@ -4,10 +4,14 @@ from .models import Teacher
 
 class TeacherSerializer(serializers.ModelSerializer):
     user_email = serializers.EmailField(source="user.email", read_only=True)
-    full_name = serializers.CharField(source="user.full_name", read_only=True, default="")
+    teacher_name = serializers.CharField(required=False, allow_blank=True, max_length=150)
+    full_name = serializers.SerializerMethodField()
+
+    def get_full_name(self, obj):
+        return obj.teacher_name or (obj.user.full_name if obj.user else "")
     class Meta:
         model = Teacher
-        fields = ("id", "user", "user_email", "full_name", "employee_id", "designation", "qualification", "phone", "hire_date", "employment_status", "address", "created_at", "updated_at")
+        fields = ("id", "user", "user_email", "teacher_name", "full_name", "employee_id", "designation", "qualification", "phone", "hire_date", "employment_status", "address", "created_at", "updated_at")
         read_only_fields = ("id", "user_email", "full_name", "created_at", "updated_at")
         extra_kwargs = {"user": {"required": False, "allow_null": True}}
     def validate_user(self, user):
