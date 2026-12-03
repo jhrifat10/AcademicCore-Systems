@@ -209,13 +209,16 @@ function storeAuthTokens(data, remember) {
 }
 function logout() { clearAuthTokens(); window.location.href = 'login.html'; }
 async function apiRequest(path, options = {}, allowRefresh = true) {
-  const headers = new Headers(options.headers || {});
+  const requestOptions = { ...options };
+  const skipAuth = requestOptions.skipAuth === true;
+  delete requestOptions.skipAuth;
+  const headers = new Headers(requestOptions.headers || {});
   headers.set('Accept','application/json');
-  if (options.body && !headers.has('Content-Type')) headers.set('Content-Type','application/json');
-  const access = getStoredToken('academiccore_access');
+  if (requestOptions.body && !headers.has('Content-Type')) headers.set('Content-Type','application/json');
+  const access = skipAuth ? null : getStoredToken('academiccore_access');
   if (access) headers.set('Authorization','Bearer ' + access);
   let response;
-  try { response = await fetch(ACADEMICCORE_API_BASE + path,{...options,headers}); }
+  try { response = await fetch(ACADEMICCORE_API_BASE + path,{...requestOptions,headers}); }
   catch (error) { throw new Error('Cannot connect to the API. Start Django and check CORS settings.'); }
   if (response.status === 401 && allowRefresh) {
     const refresh = getStoredToken('academiccore_refresh');
@@ -264,7 +267,7 @@ function initForgotPasswordForm() {
     button.disabled = true;
     try {
       const result = await apiRequest('/api/auth/password/reset/request/', {
-        method: 'POST', body: JSON.stringify({ email }),
+        method: 'POST', body: JSON.stringify({ email }), skipAuth: true,
       }, false);
       showToast('success', result.detail || 'If the account exists, a reset link has been sent.');
       form.reset();
@@ -295,6 +298,7 @@ function initResetPasswordForm() {
           new_password: newPassword,
           confirm_password: confirmPassword,
         }),
+        skipAuth: true,
       }, false);
       showToast('success', result.detail || 'Password reset successful.');
       window.location.href = 'login.html';
