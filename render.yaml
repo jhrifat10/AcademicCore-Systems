@@ -18,6 +18,8 @@ services:
         value: academiccore-systems-api.onrender.com
       - key: CORS_ALLOWED_ORIGINS
         value: https://academiccore-systems-frontend.onrender.com
+      - key: FRONTEND_BASE_URL
+        value: https://academiccore-systems-frontend.onrender.com
       - key: CSRF_TRUSTED_ORIGINS
         value: https://academiccore-systems-api.onrender.com
       - key: SECURE_SSL_REDIRECT
