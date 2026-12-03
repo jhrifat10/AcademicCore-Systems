@@ -1,4 +1,6 @@
+from datetime import date
 from django.urls import reverse
+from apps.attendance.models import Attendance
 from rest_framework import status
 from rest_framework.test import APITestCase
 from apps.accounts.models import User
@@ -110,3 +112,24 @@ class StudentEnrollmentApiTests(APITestCase):
             "section": self.section.id, "roll_number": 3,
         }, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_student_with_protected_attendance_returns_clear_delete_error(self):
+        year = AcademicYear.objects.create(
+            name="Delete Test Year", start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        school_class = SchoolClass.objects.create(name="Delete Test Class", code="delete-test-class")
+        section = Section.objects.create(school_class=school_class, academic_year=year, name="A")
+        Attendance.objects.create(
+            student=self.student, section=section, attendance_date=date(2026, 6, 1),
+            status=Attendance.Status.PRESENT,
+        )
+        self.client.force_authenticate(self.admin)
+        response = self.client.delete(reverse("students:student-detail", args=[self.student.id]))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("mark the student inactive", str(response.data).lower())
+
+    def test_student_list_supports_page_number_pagination(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get(self.list_url + "?page=1")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("results", response.data)
