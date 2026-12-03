@@ -49,6 +49,8 @@ const NAV_ITEMS = [
   { href: 'students.html', icon: 'fa-user-graduate', label: 'Students' },
   { href: 'teachers.html', icon: 'fa-chalkboard-user', label: 'Teachers' },
   { href: 'attendance.html', icon: 'fa-clipboard-check', label: 'Attendance' },
+  { href: 'fees.html', icon: 'fa-wallet', label: 'Fees' },
+  { href: 'examinations.html', icon: 'fa-file-pen', label: 'Examinations' },
   { href: 'settings.html', icon: 'fa-gear', label: 'Settings' },
 ];
 
@@ -726,6 +728,104 @@ function initSettingsPage() {
 }
 
 /* ------------------------------------------------------------------- *
+ * 13. FEE MANAGEMENT — structures, invoices, payments and report
+ * ------------------------------------------------------------------- */
+function initFeesPage(){
+ const root=document.getElementById('feeSummary');if(!root)return;
+ const getRows=d=>Array.isArray(d)?d:(d.results||[]), money=v=>'৳ '+Number(v||0).toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const safe=studentEscape, staffRoles=['admin','super_admin','accountant'];
+ let me,structures=[],invoices=[],payments=[],students=[];
+ const setOptions=(id,items,placeholder,render)=>{const el=document.getElementById(id);if(el)el.innerHTML='<option value="">'+placeholder+'</option>'+items.map(render).join('');};
+ function summary(report){root.innerHTML=[['Total Invoiced',report.total_invoiced],['Collected',report.total_collected],['Outstanding',report.total_outstanding],['Payments',report.payment_count]].map(([k,v])=>`<div class="col-6 col-lg-3"><div class="glass-card p-3"><div class="small text-muted">${k}</div><div class="fs-4 fw-bold">${k==='Payments'?v:money(v)}</div></div></div>`).join('');}
+ function renderStructures(){document.getElementById('feeStructuresBody').innerHTML=structures.map(x=>`<tr><td>${safe(x.title)}</td><td>${safe(x.fee_type)}</td><td>${safe(x.school_class_name)}</td><td>${safe(x.academic_year_name)}</td><td>${money(x.amount)}</td><td>${x.is_active?'Yes':'No'}</td></tr>`).join('')||'<tr><td colspan="6">No fee structures found.</td></tr>';
+  setOptions('invoiceStructure',structures.filter(x=>x.is_active),'Choose fee structure',x=>`<option value="${x.id}">${safe(x.title)} — ${safe(x.school_class_name)} (${money(x.amount)})</option>`);}
+ function renderInvoices(){document.getElementById('invoicesBody').innerHTML=invoices.map(x=>`<tr><td>${safe(x.student_name||x.admission_number||('Student #'+x.student))}<div class="small text-muted">${safe(x.admission_number||'')}</div></td><td>${safe(x.fee_title)}</td><td>${safe(x.billing_month)}</td><td>${money(x.amount_due)}</td><td>${money(x.total_paid)}</td><td>${money(x.balance_due)}</td><td><span class="badge-status ${x.status==='paid'?'badge-active':x.status==='overdue'?'badge-inactive':'badge-leave'}">${safe(x.status)}</span></td></tr>`).join('')||'<tr><td colspan="7">No invoices found.</td></tr>';
+  setOptions('paymentInvoice',invoices.filter(x=>Number(x.balance_due)>0),'Choose outstanding invoice',x=>`<option value="${x.id}">#${x.id} · ${safe(x.student_name||x.admission_number||('Student '+x.student))} · ${money(x.balance_due)} due</option>`);}
+ function renderPayments(){document.getElementById('paymentsBody').innerHTML=payments.map(x=>`<tr><td>${safe(x.receipt_number)}</td><td>${safe(x.student_name||x.admission_number||'—')}</td><td>${money(x.amount)}</td><td>${safe(x.payment_method)}</td><td>${safe(String(x.paid_at||'').replace('T',' ').slice(0,16))}</td></tr>`).join('')||'<tr><td colspan="5">No payment records found.</td></tr>';}
+ async function load(){
+  try{
+   me=await apiRequest('/api/auth/me/');const staff=staffRoles.includes(me.role);
+   ['feeStructureForm','invoiceForm','paymentForm'].forEach(id=>document.getElementById(id)?.classList.toggle('d-none',!staff));
+   const requests=[apiRequest('/api/fees/structures/'),apiRequest('/api/fees/invoices/'),apiRequest('/api/fees/payments/')];
+   if(staff)requests.push(apiRequest('/api/fees/reports/summary/'));
+   if(staff)requests.push(apiRequest('/api/fees/students/'));
+   if(staff)requests.push(apiRequest('/api/academics/classes/'),apiRequest('/api/academics/years/'));
+   const data=await Promise.all(requests);structures=getRows(data[0]);invoices=getRows(data[1]);payments=getRows(data[2]);
+   renderStructures();renderInvoices();renderPayments();
+   if(staff){
+    summary(data[3]);students=getRows(data[4]);
+    setOptions('invoiceStudent',students,'Choose student',x=>`<option value="${x.id}">${safe(x.admission_number)} — ${safe(x.student_name||'Name not provided')}</option>`);
+    setOptions('feeClass',getRows(data[5]),'Choose class',x=>`<option value="${x.id}">${safe(x.name)}</option>`);
+    setOptions('feeYear',getRows(data[6]),'Choose year',x=>`<option value="${x.id}">${safe(x.name)}</option>`);
+    document.getElementById('feeReport').innerHTML=`<div class="row g-3"><div class="col-md-3">Invoiced: <strong>${money(data[3].total_invoiced)}</strong></div><div class="col-md-3">Collected: <strong>${money(data[3].total_collected)}</strong></div><div class="col-md-3">Outstanding: <strong>${money(data[3].total_outstanding)}</strong></div><div class="col-md-3">Payment count: <strong>${data[3].payment_count}</strong></div></div><hr><div class="table-responsive"><table class="table"><thead><tr><th>Month</th><th>Collected</th><th>Payments</th></tr></thead><tbody>${(data[3].monthly_collection||[]).map(x=>`<tr><td>${safe(x.month)}</td><td>${money(x.total)}</td><td>${x.payment_count}</td></tr>`).join('')||'<tr><td colspan="3">No collections in selected range.</td></tr>'}</tbody></table></div>`;
+   }else{root.innerHTML='';document.getElementById('feeReport').textContent='Fee reports are available to administrators and accountants.';}
+  }catch(err){showToast('error',err.message);document.getElementById('feeReport').textContent=err.message;}
+ }
+ document.getElementById('feeType')?.addEventListener('change',()=>document.getElementById('feeDueDayWrap').classList.toggle('d-none',document.getElementById('feeType').value!=='monthly'));
+ document.getElementById('feeStructureForm')?.addEventListener('submit',async e=>{e.preventDefault();const p={title:document.getElementById('feeTitle').value.trim(),fee_type:document.getElementById('feeType').value,school_class:Number(document.getElementById('feeClass').value),academic_year:Number(document.getElementById('feeYear').value),amount:document.getElementById('feeAmount').value,due_day:document.getElementById('feeType').value==='monthly'?Number(document.getElementById('feeDueDay').value):null};
+  try{await apiRequest('/api/fees/structures/',{method:'POST',body:JSON.stringify(p)});e.target.reset();await load();showToast('success','Fee structure created.');}catch(err){showToast('error',err.message);}});
+ document.getElementById('invoiceForm')?.addEventListener('submit',async e=>{e.preventDefault();const month=document.getElementById('invoiceMonth').value;const p={student:Number(document.getElementById('invoiceStudent').value),fee_structure:Number(document.getElementById('invoiceStructure').value),billing_month:month+'-01',due_date:document.getElementById('invoiceDueDate').value,amount_due:document.getElementById('invoiceAmount').value||undefined};
+  try{await apiRequest('/api/fees/invoices/',{method:'POST',body:JSON.stringify(p)});e.target.reset();await load();showToast('success','Invoice created.');}catch(err){showToast('error',err.message);}});
+ document.getElementById('paymentForm')?.addEventListener('submit',async e=>{e.preventDefault();const p={invoice:Number(document.getElementById('paymentInvoice').value),amount:document.getElementById('paymentAmount').value,payment_method:document.getElementById('paymentMethod').value,transaction_reference:document.getElementById('paymentReference').value.trim()||null};
+  try{await apiRequest('/api/fees/payments/',{method:'POST',body:JSON.stringify(p)});e.target.reset();await load();showToast('success','Payment recorded.');}catch(err){showToast('error',err.message);}});
+ document.getElementById('refreshFeesBtn')?.addEventListener('click',load);load();
+}
+
+/* ------------------------------------------------------------------- *
+ * 14. EXAMINATIONS — schedules, marks, grades and reports
+ * ------------------------------------------------------------------- */
+function initExaminationsPage(){
+ const examsBody=document.getElementById('examsBody');if(!examsBody)return;
+ const safe=studentEscape,getRows=d=>Array.isArray(d)?d:(d.results||[]);
+ let me,exams=[],subjects=[],schedules=[],results=[],years=[],classes=[],enrollments=[];
+ const adminRoles=['admin','super_admin'];
+ const setOptions=(id,items,placeholder,render)=>{const el=document.getElementById(id);if(el)el.innerHTML='<option value="">'+placeholder+'</option>'+items.map(render).join('');};
+ async function loadEnrollmentsForSelected(){
+  const sub=schedules.find(x=>String(x.id)===document.getElementById('resultExamSubject').value);
+  if(!sub){setOptions('resultStudent',[],'Choose student',()=> '');return;}
+  try{
+   const params='?academic_year='+encodeURIComponent(sub.academic_year||sub.exam_academic_year||exams.find(e=>e.id===sub.exam)?.academic_year)+'&status=active';
+   const data=getRows(await apiRequest('/api/students/enrollments/'+params));
+   const exam=exams.find(e=>e.id===sub.exam);
+   enrollments=data.filter(x=>!exam||x.class_name===exam.class_name);
+   setOptions('resultStudent',enrollments,'Choose student',x=>`<option value="${x.student}">${safe(x.admission_number)} — ${safe(x.student_name||'Student')}</option>`);
+  }catch(err){showToast('error',err.message);}
+ }
+ function render(){
+  examsBody.innerHTML=exams.map(x=>`<tr><td>${safe(x.name)}</td><td>${safe(x.class_name)}</td><td>${safe(x.academic_year_name)}</td><td>${safe(x.start_date)} – ${safe(x.end_date)}</td><td>${safe(x.status)}</td></tr>`).join('')||'<tr><td colspan="5">No exams found.</td></tr>';
+  document.getElementById('scheduleBody').innerHTML=schedules.map(x=>`<tr><td>${safe(x.exam_name)}</td><td>${safe(x.subject_name)}</td><td>${safe(x.exam_date)}</td><td>${safe(x.start_time||'—')} – ${safe(x.end_time||'—')}</td><td>${safe(x.max_marks)} / ${safe(x.pass_marks)}</td></tr>`).join('')||'<tr><td colspan="5">No subject schedules found.</td></tr>';
+  document.getElementById('resultsBody').innerHTML=results.map(x=>`<tr><td>${safe(x.student_name||x.admission_number)}</td><td>${safe(x.exam_name)}</td><td>${safe(x.subject_name)}</td><td>${safe(x.marks_obtained)} / ${safe(x.max_marks)}</td><td>${safe(x.percentage)}%</td><td><strong>${safe(x.grade)}</strong></td><td>${safe(x.grade_point)}</td><td><span class="badge-status ${x.is_passed?'badge-active':'badge-inactive'}">${x.is_passed?'Passed':'Failed'}</span></td></tr>`).join('')||'<tr><td colspan="8">No results found.</td></tr>';
+  const examOpts=exams.map(x=>`<option value="${x.id}">${safe(x.name)} — ${safe(x.class_name)}</option>`).join('');
+  ['scheduleExam','reportExam'].forEach(id=>{const el=document.getElementById(id),val=el.value;el.innerHTML='<option value="">Choose exam</option>'+examOpts;if(val)el.value=val;});
+  setOptions('scheduleSubject',subjects,'Choose subject',x=>`<option value="${x.id}">${safe(x.name)} (${safe(x.code)})</option>`);
+  setOptions('resultExamSubject',schedules,'Choose scheduled subject',x=>`<option value="${x.id}">${safe(x.exam_name)} — ${safe(x.subject_name)}</option>`);
+ }
+ async function load(){
+  try{
+   me=await apiRequest('/api/auth/me/');const admin=adminRoles.includes(me.role),canEnter=admin||me.role==='teacher';
+   ['examForm','examSubjectForm'].forEach(id=>document.getElementById(id).classList.toggle('d-none',!admin));
+   document.getElementById('resultForm').classList.toggle('d-none',!canEnter);
+   const req=[apiRequest('/api/exams/'),apiRequest('/api/exams/subjects/'),apiRequest('/api/exams/results/')];
+   if(admin)req.push(apiRequest('/api/academics/years/'),apiRequest('/api/academics/classes/'),apiRequest('/api/academics/subjects/'));
+   const d=await Promise.all(req);exams=getRows(d[0]);schedules=getRows(d[1]);results=getRows(d[2]);
+   if(admin){years=getRows(d[3]);classes=getRows(d[4]);subjects=getRows(d[5]);setOptions('examYear',years,'Choose academic year',x=>`<option value="${x.id}">${safe(x.name)}</option>`);setOptions('examClass',classes,'Choose class',x=>`<option value="${x.id}">${safe(x.name)}</option>`);}
+   else{subjects=getRows(await apiRequest('/api/academics/subjects/'));if(me.role==='teacher'){const own=getRows(await apiRequest('/api/teachers/'));const teacher=own[0];subjects=subjects.filter(x=>(x.teachers||[]).includes(teacher?.id));schedules=schedules.filter(x=>subjects.some(s=>s.id===x.subject));results=results.filter(x=>schedules.some(s=>s.id===x.exam_subject));}}
+   render();
+   if(me.role==='student'){document.getElementById('examReport').textContent='Result reports are available to administrators and assigned teachers.';document.getElementById('resultForm').classList.add('d-none');}
+  }catch(err){showToast('error',err.message);examsBody.innerHTML=`<tr><td colspan="5" class="text-danger">${safe(err.message)}</td></tr>`;}
+ }
+ document.getElementById('examForm')?.addEventListener('submit',async e=>{e.preventDefault();const p={name:document.getElementById('examName').value.trim(),exam_type:document.getElementById('examType').value,academic_year:Number(document.getElementById('examYear').value),school_class:Number(document.getElementById('examClass').value),start_date:document.getElementById('examStart').value,end_date:document.getElementById('examEnd').value};
+  try{await apiRequest('/api/exams/',{method:'POST',body:JSON.stringify(p)});e.target.reset();await load();showToast('success','Exam created.');}catch(err){showToast('error',err.message);}});
+ document.getElementById('examSubjectForm')?.addEventListener('submit',async e=>{e.preventDefault();const p={exam:Number(document.getElementById('scheduleExam').value),subject:Number(document.getElementById('scheduleSubject').value),exam_date:document.getElementById('scheduleDate').value,start_time:document.getElementById('scheduleStart').value||null,end_time:document.getElementById('scheduleEnd').value||null,max_marks:document.getElementById('scheduleMax').value,pass_marks:document.getElementById('schedulePass').value};
+  try{await apiRequest('/api/exams/subjects/',{method:'POST',body:JSON.stringify(p)});e.target.reset();await load();showToast('success','Subject scheduled.');}catch(err){showToast('error',err.message);}});
+ document.getElementById('resultExamSubject')?.addEventListener('change',loadEnrollmentsForSelected);
+ document.getElementById('resultForm')?.addEventListener('submit',async e=>{e.preventDefault();const p={exam_subject:Number(document.getElementById('resultExamSubject').value),student:Number(document.getElementById('resultStudent').value),marks_obtained:document.getElementById('resultMarks').value,remarks:document.getElementById('resultRemarks').value.trim()};
+  try{await apiRequest('/api/exams/results/',{method:'POST',body:JSON.stringify(p)});e.target.reset();await load();showToast('success','Marks saved. Grade and GPA calculated automatically.');}catch(err){showToast('error',err.message);}});
+ async function loadReport(){const id=document.getElementById('reportExam').value;if(!id)return;try{const d=await apiRequest(`/api/exams/${id}/report/`);document.getElementById('examReport').innerHTML=`<div class="fw-semibold mb-2">${safe(d.exam_name)}</div><div class="table-responsive"><table class="table"><thead><tr><th>Subject</th><th>Students</th><th>Passed</th><th>Failed</th><th>Average</th><th>Highest</th><th>Lowest</th></tr></thead><tbody>${(d.subjects||[]).map(x=>`<tr><td>${safe(x.subject)}</td><td>${x.total_students}</td><td>${x.passed}</td><td>${x.failed}</td><td>${safe(x.average_marks)}</td><td>${safe(x.highest_marks??'—')}</td><td>${safe(x.lowest_marks??'—')}</td></tr>`).join('')||'<tr><td colspan="7">No result records.</td></tr>'}</tbody></table></div>`;}catch(err){document.getElementById('examReport').textContent=err.message;}}
+ document.getElementById('reportExam')?.addEventListener('change',loadReport);document.getElementById('refreshExamsBtn')?.addEventListener('click',load);load();
+}
+
+/* ------------------------------------------------------------------- *
  * EXPORT HELPERS (Excel / PDF) — shared by Students & Teachers pages
  * ------------------------------------------------------------------- */
 function exportTableToExcel(dataArr, fields, filenamePrefix) {
@@ -785,5 +885,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initStudentsPage();
   initTeachersPage();
   initAttendancePage();
+  initFeesPage();
+  initExaminationsPage();
   initSettingsPage();
 });
