@@ -41,3 +41,14 @@ class TeacherApiTests(APITestCase):
         self.client.force_authenticate(self.admin)
         response = self.client.post(self.list_url, {"employee_id": "T-1005", "user": student.id}, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_admin_can_create_teacher_with_standalone_name(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(self.list_url, {
+            "teacher_name": "New Teacher",
+            "employee_id": "T-1006",
+            "designation": "Assistant Teacher",
+            "employment_status": "active",
+        }, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["full_name"], "New Teacher")
