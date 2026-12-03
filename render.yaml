@@ -20,6 +20,18 @@ services:
         value: https://academiccore-systems-frontend.onrender.com
       - key: FRONTEND_BASE_URL
         value: https://academiccore-systems-frontend.onrender.com
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_PORT
+        value: "587"
+      - key: EMAIL_USE_TLS
+        value: "True"
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
       - key: CSRF_TRUSTED_ORIGINS
         value: https://academiccore-systems-api.onrender.com
       - key: SECURE_SSL_REDIRECT
