@@ -8,12 +8,46 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
+from apps.students.models import StudentEnrollment
+from rest_framework.permissions import IsAuthenticated
 from .models import Exam, ExamSubject, ExamResult
 from .permissions import (
     ExamPermission, ExamSubjectPermission, ExamResultPermission,
     ExamReportPermission, is_admin, teaches_subject,
 )
 from .serializers import ExamSerializer, ExamSubjectSerializer, ExamResultSerializer
+
+
+class ExamResultStudentLookupView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        exam_subject_id = request.query_params.get("exam_subject")
+        if not exam_subject_id:
+            return Response({"exam_subject": "This query parameter is required."}, status=400)
+        exam_subject = get_object_or_404(
+            ExamSubject.objects.select_related("exam", "subject"),
+            pk=exam_subject_id,
+        )
+        user = request.user
+        if not is_admin(user) and not teaches_subject(user, exam_subject.subject):
+            raise PermissionDenied("You can only view students for subjects assigned to your teacher profile.")
+        enrollments = StudentEnrollment.objects.filter(
+            academic_year=exam_subject.exam.academic_year,
+            section__school_class=exam_subject.exam.school_class,
+            status=StudentEnrollment.Status.ACTIVE,
+            student__status="active",
+        ).select_related("student__user").order_by("student__admission_number")
+        return Response([
+            {
+                "id": item.student_id,
+                "student_name": item.student.student_name or (item.student.user.full_name if item.student.user else ""),
+                "admission_number": item.student.admission_number,
+                "roll_number": item.roll_number,
+                "section": item.section.name,
+            }
+            for item in enrollments
+        ])
 
 
 class ExamListCreateView(generics.ListCreateAPIView):
