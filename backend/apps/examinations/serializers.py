@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 
 from apps.students.models import Student, StudentEnrollment
 from apps.accounts.models import User
@@ -123,7 +124,7 @@ class ExamResultSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"student": "Student must have an active enrollment in the exam class and academic year."})
         request = self.context.get("request")
         if request and request.user.role == User.Role.TEACHER and exam_subject and not teaches_subject(request.user, exam_subject.subject):
-            raise serializers.ValidationError({"exam_subject": "You can enter marks only for subjects assigned to your teacher profile."})
+            raise PermissionDenied("You can enter marks only for subjects assigned to your teacher profile.")
         if exam_subject and student:
             duplicate = ExamResult.objects.filter(exam_subject=exam_subject, student=student)
             if self.instance:
