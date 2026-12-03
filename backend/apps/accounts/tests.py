@@ -239,11 +239,13 @@ class LoginThrottleTests(APITestCase):
 
 
 @override_settings(
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     FRONTEND_BASE_URL="https://school.example",
 )
 class PasswordResetApiTests(APITestCase):
     def setUp(self):
+        cache.clear()
         mail.outbox = []
         self.password = "Original-password-123!"
         self.user = User.objects.create_user(
