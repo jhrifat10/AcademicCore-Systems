@@ -746,10 +746,11 @@ function initFeesPage(){
   try{
    me=await apiRequest('/api/auth/me/');const staff=staffRoles.includes(me.role);
    ['feeStructureForm','invoiceForm','paymentForm'].forEach(id=>document.getElementById(id)?.classList.toggle('d-none',!staff));
-   const requests=[apiRequest('/api/fees/structures/'),apiRequest('/api/fees/invoices/'),apiRequest('/api/fees/payments/')];
-   if(staff)requests.push(apiRequest('/api/fees/reports/summary/'));
-   if(staff)requests.push(apiRequest('/api/fees/students/'));
-   if(staff)requests.push(apiRequest('/api/academics/classes/'),apiRequest('/api/academics/years/'));
+   const structurePromise=apiRequest('/api/fees/structures/');
+   const invoicePromise=me.role==='student'?apiRequest('/api/fees/invoices/'):staff?apiRequest('/api/fees/invoices/'):Promise.resolve([]);
+   const paymentPromise=me.role==='student'?apiRequest('/api/fees/payments/'):staff?apiRequest('/api/fees/payments/'):Promise.resolve([]);
+   const requests=[structurePromise,invoicePromise,paymentPromise];
+   if(staff)requests.push(apiRequest('/api/fees/reports/summary/'),apiRequest('/api/fees/students/'),apiRequest('/api/academics/classes/'),apiRequest('/api/academics/years/'));
    const data=await Promise.all(requests);structures=getRows(data[0]);invoices=getRows(data[1]);payments=getRows(data[2]);
    renderStructures();renderInvoices();renderPayments();
    if(staff){
@@ -758,7 +759,7 @@ function initFeesPage(){
     setOptions('feeClass',getRows(data[5]),'Choose class',x=>`<option value="${x.id}">${safe(x.name)}</option>`);
     setOptions('feeYear',getRows(data[6]),'Choose year',x=>`<option value="${x.id}">${safe(x.name)}</option>`);
     document.getElementById('feeReport').innerHTML=`<div class="row g-3"><div class="col-md-3">Invoiced: <strong>${money(data[3].total_invoiced)}</strong></div><div class="col-md-3">Collected: <strong>${money(data[3].total_collected)}</strong></div><div class="col-md-3">Outstanding: <strong>${money(data[3].total_outstanding)}</strong></div><div class="col-md-3">Payment count: <strong>${data[3].payment_count}</strong></div></div><hr><div class="table-responsive"><table class="table"><thead><tr><th>Month</th><th>Collected</th><th>Payments</th></tr></thead><tbody>${(data[3].monthly_collection||[]).map(x=>`<tr><td>${safe(x.month)}</td><td>${money(x.total)}</td><td>${x.payment_count}</td></tr>`).join('')||'<tr><td colspan="3">No collections in selected range.</td></tr>'}</tbody></table></div>`;
-   }else{root.innerHTML='';document.getElementById('feeReport').textContent='Fee reports are available to administrators and accountants.';}
+   }else{root.innerHTML='';document.getElementById('feeReport').textContent=me.role==='student'?'Fee reports are restricted to authorized fee staff.':'Your role can view fee structures only.';}
   }catch(err){showToast('error',err.message);document.getElementById('feeReport').textContent=err.message;}
  }
  document.getElementById('feeType')?.addEventListener('change',()=>document.getElementById('feeDueDayWrap').classList.toggle('d-none',document.getElementById('feeType').value!=='monthly'));
