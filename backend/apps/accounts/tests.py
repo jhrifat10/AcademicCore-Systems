@@ -266,7 +266,7 @@ class PasswordResetApiTests(APITestCase):
             {"email": self.user.email},
             format="json",
         )
-        reset_link = mail.outbox[0].body.split("secure link to reset your password:\\n", 1)[1].splitlines()[0]
+        reset_link = mail.outbox[0].body.split("secure link to reset your password:\n", 1)[1].splitlines()[0]
         query = parse_qs(urlparse(reset_link).query)
         payload = {
             "uid": query["uid"][0],
