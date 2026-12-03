@@ -132,6 +132,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
     "DEFAULT_THROTTLE_RATES": {"login": "5/minute", "password_reset": "3/hour", "password_reset_confirm": "10/hour"},
+    "NUM_PROXIES": 1,
 }
 
 EMAIL_BACKEND = os.getenv(
