@@ -42,11 +42,13 @@ class Command(BaseCommand):
             user.set_password(password)
             user.save()
 
+        # Use the same username argument that Django's admin login form supplies.
+        authenticated = authenticate(username=email, password=password)
+
         self.stdout.write(self.style.SUCCESS("Production superuser is ready."))
         self.stdout.write(f"SUPERADMIN_EMAIL: {email}")
         self.stdout.write(f"SUPERADMIN_ACTIVE: {user.is_active}")
         self.stdout.write(f"SUPERADMIN_STAFF: {user.is_staff}")
         self.stdout.write(f"SUPERADMIN_ROLE: {user.role}")
         self.stdout.write(f"PASSWORD_MATCHES_ENV: {user.check_password(password)}")
-        authenticated = authenticate(email=email, password=password)
-        self.stdout.write(f"DJANGO_AUTHENTICATION_OK: {authenticated is not None}")
+        self.stdout.write(f"DJANGO_ADMIN_STYLE_AUTHENTICATION_OK: {authenticated is not None}")
