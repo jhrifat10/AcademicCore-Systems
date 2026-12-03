@@ -568,108 +568,65 @@ function initStudentsPage(){
 }
 
 /* ------------------------------------------------------------------- *
- * 10. TEACHERS CRUD (same pattern as Students)
+ * 10. TEACHERS CRUD — Django REST API
  * ------------------------------------------------------------------- */
-let teachersData = [
-  { id: 1, name: 'Mr. Kojo Owusu', subject: 'Mathematics', cls: 'Grade 10-B', contact: '+880 181-1122334', status: 'Active', img: 22 },
-  { id: 2, name: 'Ms. Hana Suzuki', subject: 'Science', cls: 'Grade 9-A', contact: '+880 182-2233445', status: 'Active', img: 5 },
-  { id: 3, name: 'Mr. Carlos Silva', subject: 'English', cls: 'Grade 11-C', contact: '+880 183-3344556', status: 'On Leave', img: 33 },
-  { id: 4, name: 'Mrs. Fatima Noor', subject: 'History', cls: 'Grade 8-A', contact: '+880 184-4455667', status: 'Active', img: 48 },
-];
-let nextTeacherId = teachersData.length + 1;
+let teachersData=[];
 let teachersTable;
-
-function initTeachersPage() {
-  const tableEl = document.getElementById('teachersTable');
-  if (!tableEl || typeof $ === 'undefined') return;
-
-  function rowArray(t) {
-    return [
-      `<div class="d-flex align-items-center gap-2">
-        <img src="https://i.pravatar.cc/60?img=${t.img}" class="table-avatar" alt="${t.name}">
-        <div><div class="fw-semibold">${t.name}</div><div class="small text-mute">${t.subject}</div></div>
-      </div>`,
-      t.cls, t.contact, statusBadge(t.status),
-      `<div class="d-flex justify-content-end gap-1 no-print">
-        <button class="btn btn-icon btn-outline-brand btn-sm btn-edit-teacher" data-id="${t.id}"><i class="fa-solid fa-pen"></i></button>
-        <button class="btn btn-icon btn-outline-brand btn-sm text-danger btn-delete-teacher" data-id="${t.id}"><i class="fa-solid fa-trash"></i></button>
-      </div>`,
-    ];
-  }
-
-  teachersTable = $(tableEl).DataTable({
-    data: teachersData,
-    columns: [{ data: null }, { data: null }, { data: null }, { data: null }, { data: null, orderable: false }],
-    columnDefs: [{ targets: '_all', render: (d, t, row, meta) => rowArray(row)[meta.col] }],
-    pageLength: 6,
-    language: { search: '', searchPlaceholder: 'Search teachers…' },
-    dom: `<'d-flex flex-wrap justify-content-between align-items-center mb-3'f>rt<'d-flex flex-wrap justify-content-between align-items-center mt-3'ip>`,
-  });
-
-  function refreshTeachersTable() { teachersTable.clear(); teachersTable.rows.add(teachersData); teachersTable.draw(); }
-
-  function openAddTeacherModal() {
-    document.getElementById('teacherModalLabel').textContent = 'Add Teacher';
-    document.getElementById('teacherForm').reset();
-    document.getElementById('teacherIdField').value = '';
-  }
-
-  function openEditTeacherModal(id) {
-    const t = teachersData.find((x) => x.id === id);
-    if (!t) return;
-    document.getElementById('teacherModalLabel').textContent = 'Edit Teacher';
-    document.getElementById('teacherIdField').value = t.id;
-    document.getElementById('teachNameField').value = t.name;
-    document.getElementById('teachSubjectField').value = t.subject;
-    document.getElementById('teachClassField').value = t.cls;
-    document.getElementById('teachContactField').value = t.contact;
-    document.getElementById('teachStatusField').value = t.status;
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('teacherModal')).show();
-  }
-
-  function saveTeacher() {
-    const name = document.getElementById('teachNameField').value.trim();
-    const subject = document.getElementById('teachSubjectField').value.trim();
-    const cls = document.getElementById('teachClassField').value.trim();
-    const contact = document.getElementById('teachContactField').value.trim();
-    const status = document.getElementById('teachStatusField').value;
-
-    if (!name || !subject || !cls || !contact) {
-      showToast('error', 'Please fill in all required fields');
-      return;
-    }
-
-    const id = document.getElementById('teacherIdField').value;
-    if (id) {
-      const idx = teachersData.findIndex((x) => x.id === Number(id));
-      if (idx > -1) teachersData[idx] = { ...teachersData[idx], name, subject, cls, contact, status };
-      showToast('success', 'Teacher updated successfully');
-    } else {
-      teachersData.unshift({ id: nextTeacherId++, name, subject, cls, contact, status, img: (nextTeacherId % 60) + 1 });
-      showToast('success', 'Teacher added successfully');
-    }
-    refreshTeachersTable();
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('teacherModal')).hide();
-  }
-
-  async function deleteTeacher(id) {
-    const t = teachersData.find((x) => x.id === id);
-    if (!t) return;
-    const ok = await confirmDelete(`"${t.name}"`);
-    if (!ok) return;
-    teachersData = teachersData.filter((x) => x.id !== id);
-    refreshTeachersTable();
-    showToast('success', 'Teacher deleted');
-  }
-
-  document.getElementById('addTeacherBtn')?.addEventListener('click', openAddTeacherModal);
-  document.getElementById('saveTeacherBtn')?.addEventListener('click', saveTeacher);
-  document.getElementById('printTeachersBtn')?.addEventListener('click', () => window.print());
-  document.getElementById('exportTeachersExcelBtn')?.addEventListener('click', () => exportTableToExcel(teachersData, ['name', 'subject', 'cls', 'contact', 'status'], 'teachers'));
-  document.getElementById('exportTeachersPdfBtn')?.addEventListener('click', () => exportTableToPdf(teachersData, ['name', 'subject', 'cls', 'contact', 'status'], 'Teacher List', 'teachers'));
-
-  $(tableEl).on('click', '.btn-edit-teacher', function () { openEditTeacherModal(Number($(this).data('id'))); });
-  $(tableEl).on('click', '.btn-delete-teacher', function () { deleteTeacher(Number($(this).data('id'))); });
+function teacherLabel(t){return t.full_name||t.teacher_name||t.user_email||'Name not provided';}
+function teacherStatusText(v){return ({active:'Active',inactive:'Inactive',on_leave:'On Leave'})[v]||v;}
+function teacherStatusBadge(v){const c={active:'badge-active',inactive:'badge-inactive',on_leave:'badge-leave'};return `<span class="badge-status ${c[v]||'badge-inactive'}">${teacherStatusText(v)}</span>`;}
+function initTeachersPage(){
+ const tableEl=document.getElementById('teachersTable');if(!tableEl||typeof $==='undefined')return;
+ const editable=(role)=>['admin','super_admin'].includes(role);
+ const row=(t,canEdit)=>[
+  `<div><div class="fw-semibold">${studentEscape(teacherLabel(t))}</div><div class="small text-mute">${studentEscape(t.employee_id)}</div></div>`,
+  studentEscape(t.designation||'—'),studentEscape(t.phone||'—'),teacherStatusBadge(t.employment_status),
+  canEdit?`<div class="d-flex justify-content-end gap-1 no-print"><button class="btn btn-icon btn-outline-brand btn-sm btn-edit-teacher" data-id="${t.id}"><i class="fa-solid fa-pen"></i></button><button class="btn btn-icon btn-outline-brand btn-sm text-danger btn-delete-teacher" data-id="${t.id}"><i class="fa-solid fa-trash"></i></button></div>`:'<span class="small text-mute">View only</span>'
+ ];
+ function reset(){document.getElementById('teacherModalLabel').textContent='Add Teacher';document.getElementById('teacherForm').reset();document.getElementById('teacherIdField').value='';}
+ function edit(id){
+  const t=teachersData.find(x=>x.id===id);if(!t)return;
+  document.getElementById('teacherModalLabel').textContent='Edit Teacher';document.getElementById('teacherIdField').value=t.id;
+  document.getElementById('teachNameField').value=teacherLabel(t);document.getElementById('teachEmployeeField').value=t.employee_id||'';
+  document.getElementById('teachDesignationField').value=t.designation||'';document.getElementById('teachQualificationField').value=t.qualification||'';
+  document.getElementById('teachContactField').value=t.phone||'';document.getElementById('teachHireDateField').value=studentDate(t.hire_date);
+  document.getElementById('teachStatusField').value=t.employment_status||'active';document.getElementById('teachAddressField').value=t.address||'';
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('teacherModal')).show();
+ }
+ function payload(){return {teacher_name:document.getElementById('teachNameField').value.trim(),employee_id:document.getElementById('teachEmployeeField').value.trim(),
+  designation:document.getElementById('teachDesignationField').value.trim(),qualification:document.getElementById('teachQualificationField').value.trim(),
+  phone:document.getElementById('teachContactField').value.trim(),hire_date:document.getElementById('teachHireDateField').value||null,
+  employment_status:document.getElementById('teachStatusField').value,address:document.getElementById('teachAddressField').value.trim()};}
+ async function reload(){const d=await apiRequest('/api/teachers/');teachersData=Array.isArray(d)?d:(d.results||[]);teachersTable.clear().rows.add(teachersData).draw();}
+ async function load(){
+  const body=tableEl.querySelector('tbody');body.innerHTML='<tr><td colspan="5" class="text-center py-4">Loading teachers…</td></tr>';
+  try{
+   const [d,me]=await Promise.all([apiRequest('/api/teachers/'),apiRequest('/api/auth/me/')]);teachersData=Array.isArray(d)?d:(d.results||[]);
+   const canEdit=editable(me.role);document.getElementById('addTeacherBtn')?.classList.toggle('d-none',!canEdit);document.getElementById('saveTeacherBtn')?.classList.toggle('d-none',!canEdit);
+   teachersTable=$(tableEl).DataTable({data:teachersData,columns:[{data:null},{data:null},{data:null},{data:null},{data:null,orderable:false}],
+    columnDefs:[{targets:'_all',render:(v,type,t,meta)=>meta.col===3&&type!=='display'?t.employment_status:row(t,canEdit)[meta.col]}],
+    pageLength:10,language:{emptyTable:'No teacher records found.',search:'',searchPlaceholder:'Search teachers…'},dom:`<'d-flex flex-wrap justify-content-between align-items-center mb-3'f>rt<'d-flex flex-wrap justify-content-between align-items-center mt-3'ip>`});
+   if(!canEdit)teachersTable.columns(4).visible(false);
+   document.getElementById('teacherStatusFilter')?.addEventListener('change',()=>{const v=document.getElementById('teacherStatusFilter').value;teachersTable.column(3).search(v?'^'+v+'$':'',true,false).draw();});
+  }catch(err){body.innerHTML=`<tr><td colspan="5" class="text-danger text-center py-4">${studentEscape(err.message)}</td></tr>`;showToast('error',err.message);}
+ }
+ async function save(){
+  const p=payload();if(!p.teacher_name||!p.employee_id){showToast('error','Teacher name and employee ID are required.');return;}
+  const id=document.getElementById('teacherIdField').value,b=document.getElementById('saveTeacherBtn');b.disabled=true;
+  try{await apiRequest(id?`/api/teachers/${id}/`:'/api/teachers/',{method:id?'PATCH':'POST',body:JSON.stringify(p)});
+   await reload();bootstrap.Modal.getOrCreateInstance(document.getElementById('teacherModal')).hide();showToast('success',id?'Teacher updated.':'Teacher added.');
+  }catch(err){showToast('error',err.message);}finally{b.disabled=false;}
+ }
+ async function remove(id){const t=teachersData.find(x=>x.id===id);if(!t||!(await confirmDelete(teacherLabel(t))))return;
+  try{await apiRequest(`/api/teachers/${id}/`,{method:'DELETE'});await reload();showToast('success','Teacher deleted.');}catch(err){showToast('error',err.message);}}
+ document.getElementById('addTeacherBtn')?.addEventListener('click',reset);document.getElementById('saveTeacherBtn')?.addEventListener('click',save);
+ document.getElementById('printTeachersBtn')?.addEventListener('click',()=>window.print());
+ const rows=()=>teachersData.map(t=>({name:teacherLabel(t),employee_id:t.employee_id,designation:t.designation,qualification:t.qualification,phone:t.phone,status:teacherStatusText(t.employment_status)}));
+ document.getElementById('exportTeachersExcelBtn')?.addEventListener('click',()=>exportTableToExcel(rows(),['name','employee_id','designation','qualification','phone','status'],'teachers'));
+ document.getElementById('exportTeachersPdfBtn')?.addEventListener('click',()=>exportTableToPdf(rows(),['name','employee_id','designation','qualification','phone','status'],'Teacher List','teachers'));
+ $(tableEl).on('click','.btn-edit-teacher',function(){edit(Number($(this).data('id')));});
+ $(tableEl).on('click','.btn-delete-teacher',function(){remove(Number($(this).data('id')));});
+ load();
 }
 
 /* ------------------------------------------------------------------- *
