@@ -1,3 +1,7 @@
+import os
+from unittest.mock import patch
+
+from django.core.management import call_command
 from django.test import SimpleTestCase
 from django.urls import reverse
 from rest_framework import status
@@ -36,6 +40,29 @@ class UserManagerTests(APITestCase):
         self.assertTrue(user.is_staff)
         self.assertTrue(user.is_superuser)
         self.assertEqual(user.role, User.Role.SUPER_ADMIN)
+
+
+class BootstrapSuperuserTests(APITestCase):
+    @patch.dict(os.environ, {
+        "BOOTSTRAP_SUPERADMIN_ENABLED": "true",
+        "BOOTSTRAP_SUPERADMIN_EMAIL": "bootstrap@example.com",
+        "BOOTSTRAP_SUPERADMIN_PASSWORD": "Initial-strong-secret-2026!",
+        "BOOTSTRAP_SUPERADMIN_FIRST_NAME": "Bootstrap",
+        "BOOTSTRAP_SUPERADMIN_LAST_NAME": "Admin",
+    })
+    def test_bootstrap_creates_superuser_and_does_not_reset_existing_password(self):
+        call_command("bootstrap_superadmin")
+        user = User.objects.get(email="bootstrap@example.com")
+        self.assertTrue(user.is_superuser)
+        self.assertTrue(user.is_staff)
+        self.assertTrue(user.check_password("Initial-strong-secret-2026!"))
+
+        with patch.dict(os.environ, {"BOOTSTRAP_SUPERADMIN_PASSWORD": "Different-strong-secret-2026!"}):
+            call_command("bootstrap_superadmin")
+
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("Initial-strong-secret-2026!"))
+        self.assertFalse(user.check_password("Different-strong-secret-2026!"))
 
 
 class AuthenticationApiTests(APITestCase):
