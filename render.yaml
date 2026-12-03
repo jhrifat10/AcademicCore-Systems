@@ -27,12 +27,12 @@ services:
           name: academiccore-db
           property: connectionString
 
-  - type: static
+  - type: web
     name: academiccore-systems-frontend
+    runtime: static
     rootDir: frontend
     buildCommand: echo "AcademicCore frontend ready"
     staticPublishPath: .
-    envVars: []
 
 databases:
   - name: academiccore-db
