@@ -62,7 +62,7 @@ class FeeManagementApiTests(APITestCase):
         self.client.force_authenticate(self.student_user)
         response = self.client.get("/api/fees/structures/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
+        self.assertEqual(len(response.data["results"]), 1)
 
     def test_accountant_can_generate_invoice(self):
         self.client.force_authenticate(self.accountant)
@@ -90,8 +90,8 @@ class FeeManagementApiTests(APITestCase):
         self.client.force_authenticate(self.student_user)
         response = self.client.get("/api/fees/invoices/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["student"], self.student.id)
+        self.assertEqual(len(response.data["results"]), 1)
+        self.assertEqual(response.data["results"][0]["student"], self.student.id)
 
     def test_student_cannot_create_invoice(self):
         self.client.force_authenticate(self.student_user)
@@ -134,7 +134,7 @@ class FeeManagementApiTests(APITestCase):
         self.client.force_authenticate(self.student_user)
         response = self.client.get("/api/fees/payments/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
+        self.assertEqual(len(response.data["results"]), 1)
 
     def test_payment_records_are_read_only_after_creation(self):
         payment = FeePayment.objects.create(invoice=self.invoice, amount=Decimal("100.00"))
