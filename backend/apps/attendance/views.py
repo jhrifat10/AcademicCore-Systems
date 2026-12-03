@@ -1,5 +1,9 @@
+from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_date
 from rest_framework import generics, serializers
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from .models import Attendance
@@ -72,12 +76,6 @@ class AttendanceDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def perform_update(self, serializer):
         serializer.save(marked_by=self.request.user)
-
-from django.shortcuts import get_object_or_404
-from django.utils.dateparse import parse_date
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.response import Response
-from rest_framework.views import APIView
 
 from apps.academics.models import Section
 
