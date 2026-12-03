@@ -1010,7 +1010,7 @@ function initExaminationsPage(){
   }catch(err){setOptions('resultStudent',[],'No students available',()=> '');showToast('error',err.message);}
  }
  function render(){
-  examsBody.innerHTML=exams.map(x=>`<tr><td>${safe(x.name)}</td><td>${safe(x.class_name)}</td><td>${safe(x.academic_year_name)}</td><td>${safe(x.start_date)} – ${safe(x.end_date)}</td><td>${safe(x.status)}</td></tr>`).join('')||'<tr><td colspan="5">No exams found.</td></tr>';
+  examsBody.innerHTML=exams.map(x=>`<tr><td>${safe(x.name)}</td><td>${safe(x.class_name)}</td><td>${safe(x.academic_year_name)}</td><td>${safe(x.start_date)} – ${safe(x.end_date)}</td><td>${safe(x.status)}</td><td><span class="badge-status ${x.results_published?'badge-active':'badge-inactive'}">${x.results_published?'Published':'Not published'}</span> ${adminRoles.includes(me.role)?`<button type="button" class="btn btn-sm btn-outline-brand ms-2" data-publish-id="${x.id}" data-published="${x.results_published?'true':'false'}">${x.results_published?'Unpublish':'Publish'}</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6">No exams found.</td></tr>';
   document.getElementById('scheduleBody').innerHTML=schedules.map(x=>`<tr><td>${safe(x.exam_name)}</td><td>${safe(x.subject_name)}</td><td>${safe(x.exam_date)}</td><td>${safe(x.start_time||'—')} – ${safe(x.end_time||'—')}</td><td>${safe(x.max_marks)} / ${safe(x.pass_marks)}</td></tr>`).join('')||'<tr><td colspan="5">No subject schedules found.</td></tr>';
   document.getElementById('resultsBody').innerHTML=results.map(x=>`<tr><td>${safe(x.student_name||x.admission_number)}</td><td>${safe(x.exam_name)}</td><td>${safe(x.subject_name)}</td><td>${safe(x.marks_obtained)} / ${safe(x.max_marks)}</td><td>${safe(x.percentage)}%</td><td><strong>${safe(x.grade)}</strong></td><td>${safe(x.grade_point)}</td><td><span class="badge-status ${x.is_passed?'badge-active':'badge-inactive'}">${x.is_passed?'Passed':'Failed'}</span></td></tr>`).join('')||'<tr><td colspan="8">No results found.</td></tr>';
   const examOpts=exams.map(x=>`<option value="${x.id}">${safe(x.name)} — ${safe(x.class_name)}</option>`).join('');
@@ -1040,6 +1040,16 @@ function initExaminationsPage(){
  document.getElementById('resultForm')?.addEventListener('submit',async e=>{e.preventDefault();const p={exam_subject:Number(document.getElementById('resultExamSubject').value),student:Number(document.getElementById('resultStudent').value),marks_obtained:document.getElementById('resultMarks').value,remarks:document.getElementById('resultRemarks').value.trim()};
   try{await apiRequest('/api/exams/results/',{method:'POST',body:JSON.stringify(p)});e.target.reset();await load();showToast('success','Marks saved. Grade and GPA calculated automatically.');}catch(err){showToast('error',err.message);}});
  async function loadReport(){const id=document.getElementById('reportExam').value;if(!id)return;try{const d=await apiRequest(`/api/exams/${id}/report/`);document.getElementById('examReport').innerHTML=`<div class="fw-semibold mb-2">${safe(d.exam_name)}</div><div class="table-responsive"><table class="table"><thead><tr><th>Subject</th><th>Students</th><th>Passed</th><th>Failed</th><th>Average</th><th>Highest</th><th>Lowest</th></tr></thead><tbody>${(d.subjects||[]).map(x=>`<tr><td>${safe(x.subject)}</td><td>${x.total_students}</td><td>${x.passed}</td><td>${x.failed}</td><td>${safe(x.average_marks)}</td><td>${safe(x.highest_marks??'—')}</td><td>${safe(x.lowest_marks??'—')}</td></tr>`).join('')||'<tr><td colspan="7">No result records.</td></tr>'}</tbody></table></div>`;}catch(err){document.getElementById('examReport').textContent=err.message;}}
+
+ examsBody.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-publish-id]');if(!button)return;
+  const examId=button.dataset.publishId,publish=button.dataset.published!=='true';
+  button.disabled=true;
+  try{
+   await apiRequest('/api/exams/'+examId+'/',{method:'PATCH',body:JSON.stringify({results_published:publish})});
+   await load();showToast('success',publish?'Exam results published.':'Exam results unpublished.');
+  }catch(error){button.disabled=false;showToast('error',error.message);}
+ });
  document.getElementById('reportExam')?.addEventListener('change',loadReport);document.getElementById('refreshExamsBtn')?.addEventListener('click',load);load();
 }
 
