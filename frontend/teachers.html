@@ -15,7 +15,7 @@
 
 <div class="page-loader" id="pageLoader">
   <div class="spin-ring"></div>
-  <div class="fw-bold" style="font-family:var(--font-heading)">EduCore</div>
+  <div class="fw-bold" style="font-family:var(--font-heading)">AcademicCore Systems</div>
 </div>
 
 <div class="app-shell">
@@ -50,7 +50,7 @@
               <thead>
                 <tr>
                   <th>Teacher</th>
-                  <th>Class</th>
+                  <th>Designation</th>
                   <th>Contact</th>
                   <th>Status</th>
                   <th class="text-end no-print">Actions</th>
@@ -62,7 +62,7 @@
         </div>
       </div>
 
-      <footer class="text-center small text-mute mt-4">&copy; 2026 EduCore School Management. All rights reserved.</footer>
+      <footer class="text-center small text-mute mt-4">&copy; 2026 AcademicCore Systems. All rights reserved.</footer>
     </div>
   </div>
 </div>
@@ -79,30 +79,14 @@
         <form id="teacherForm" novalidate>
           <input type="hidden" id="teacherIdField">
           <div class="row g-3">
-            <div class="col-md-6">
-              <label class="form-label">Full Name</label>
-              <input type="text" class="form-control" id="teachNameField" placeholder="e.g. Mr. Kojo Owusu">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label">Subject</label>
-              <input type="text" class="form-control" id="teachSubjectField" placeholder="e.g. Mathematics">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label">Class Assigned</label>
-              <input type="text" class="form-control" id="teachClassField" placeholder="e.g. Grade 10-B">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label">Contact Number</label>
-              <input type="tel" class="form-control" id="teachContactField" placeholder="e.g. +880 1XX-XXXXXXX">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label">Status</label>
-              <select class="form-select" id="teachStatusField">
-                <option>Active</option>
-                <option>On Leave</option>
-                <option>Inactive</option>
-              </select>
-            </div>
+            <div class="col-md-6"><label class="form-label" for="teachNameField">Full Name *</label><input class="form-control" id="teachNameField" required></div>
+            <div class="col-md-6"><label class="form-label" for="teachEmployeeField">Employee ID *</label><input class="form-control" id="teachEmployeeField" required></div>
+            <div class="col-md-6"><label class="form-label" for="teachDesignationField">Designation</label><input class="form-control" id="teachDesignationField" placeholder="e.g. Senior Teacher"></div>
+            <div class="col-md-6"><label class="form-label" for="teachQualificationField">Qualification</label><input class="form-control" id="teachQualificationField" placeholder="e.g. M.Sc. Mathematics"></div>
+            <div class="col-md-6"><label class="form-label" for="teachContactField">Phone</label><input type="tel" class="form-control" id="teachContactField"></div>
+            <div class="col-md-6"><label class="form-label" for="teachHireDateField">Hire Date</label><input type="date" class="form-control" id="teachHireDateField"></div>
+            <div class="col-md-6"><label class="form-label" for="teachStatusField">Employment Status</label><select class="form-select" id="teachStatusField"><option value="active">Active</option><option value="on_leave">On Leave</option><option value="inactive">Inactive</option></select></div>
+            <div class="col-12"><label class="form-label" for="teachAddressField">Address</label><textarea class="form-control" id="teachAddressField" rows="2"></textarea></div>
           </div>
         </form>
       </div>
