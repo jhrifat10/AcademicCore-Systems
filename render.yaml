@@ -29,7 +29,6 @@ services:
 
   - type: static
     name: academiccore-systems-frontend
-    plan: free
     rootDir: frontend
     buildCommand: echo "AcademicCore frontend ready"
     staticPublishPath: .
