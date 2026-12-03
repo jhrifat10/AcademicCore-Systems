@@ -44,7 +44,7 @@ AcademicCore-Systems/
 
 ## Frontend
 
-Serve the `frontend/` directory with VS Code Live Server (default port `5500`) and run the Django API at `http://127.0.0.1:8000`. The Login page obtains JWT tokens from the backend and the Dashboard loads role-specific live metrics from `/api/dashboard/summary/`. Student, Teacher, Attendance, Fee and Examination pages now use authenticated Django REST APIs. The Settings page still contains frontend-only preference/profile controls. The frontend selects the local API on localhost and the configured Render API host on deployed domains; `window.ACADEMICCORE_API_URL` can override it.
+Serve the `frontend/` directory with VS Code Live Server (default port `5500`) and run the Django API at `http://127.0.0.1:8000`. The Login page obtains JWT tokens from the backend and the Dashboard loads role-specific live metrics from `/api/dashboard/summary/`. Student, Teacher, Attendance, Fee and Examination pages now use authenticated Django REST APIs. The Settings page reads and saves account profile fields, password changes and notification preferences through authenticated APIs. The frontend selects the local API on localhost and the configured Render API host on deployed domains; `window.ACADEMICCORE_API_URL` can override it.
 
 ## Backend setup
 
@@ -65,7 +65,7 @@ Requirements: Python 3.11+ and PostgreSQL.
 | GET | `/api/health/` | API health check |
 | POST | `/api/auth/token/` | Obtain access and refresh tokens using email and password |
 | POST | `/api/auth/token/refresh/` | Refresh an access token |
-| GET | `/api/auth/me/` | Return the authenticated user's profile |
+| GET | `/api/auth/me/` | Return the authenticated user's basic profile |\n| GET/PATCH | `/api/auth/profile/` | Read/update profile and notification preferences (email and role are read-only) |\n| POST | `/api/auth/password/change/` | Change password after verifying the current password |
 
 Example token request:
 
@@ -277,9 +277,9 @@ The blueprint is deployment configuration, not proof of a live deployment. Produ
 - [x] Fee Management frontend integration with fee structures, invoices, payments and due reports
 - [x] Examination frontend integration with exam schedules, subject schedules, marks entry, calculated grades and reports
 - [x] Render deployment blueprint for frontend, Django API and managed PostgreSQL
-- [ ] Settings profile/preferences API integration
+- [x] Settings profile, password-change and notification-preference API integration
 - [ ] Final live deployment and post-deployment smoke test
 
 ## Security
 
-Never commit `.env`, database credentials, secret keys, or production data. Use `.env.example` only for placeholder configuration. Change the development secret key before deployment.
+Never commit `.env`, database credentials, secret keys, or production data. Use `.env.example` only for placeholder configuration. `DJANGO_SECRET_KEY` is required at startup; the application intentionally refuses to start if it is missing. Keep the local `.env` file private and use a separately generated production secret in Render.
