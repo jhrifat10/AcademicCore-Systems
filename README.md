@@ -41,7 +41,7 @@ AcademicCore-Systems/
 
 ## Frontend
 
-Serve the `frontend/` directory with VS Code Live Server (default port `5500`) and run the Django API at `http://127.0.0.1:8000`. The Login page now obtains JWT tokens from the backend, and the Dashboard loads role-specific live metrics from `/api/dashboard/summary/`. Other management pages are still being integrated and may continue to use demo/in-memory data.
+Serve the `frontend/` directory with VS Code Live Server (default port `5500`) and run the Django API at `http://127.0.0.1:8000`. The Login page obtains JWT tokens from the backend, the Dashboard loads role-specific live metrics from `/api/dashboard/summary/`, and Student Management uses the authenticated Student CRUD API. Teacher, Attendance and Settings pages are still being integrated and may continue to use demo/in-memory data.
 
 ## Backend setup
 
@@ -236,6 +236,7 @@ Configure a reachable PostgreSQL database in `.env` before running these command
 - [x] JWT authentication and authenticated profile endpoint
 - [x] Reusable role-based permission classes
 - [x] Student and Teacher models, migrations, Django Admin and CRUD APIs
+- [x] Student Management frontend integration with live API CRUD, search, filters and exports
 - [x] Object-level access restrictions and API tests
 - [x] PostgreSQL-backed GitHub Actions test workflow
 - [x] Academic year, class, section and subject models and CRUD APIs
@@ -245,7 +246,7 @@ Configure a reachable PostgreSQL database in `.env` before running these command
 - [x] Examination schedules, subject schedules, marks entry, grade calculation, result reports and access-control tests
 - [x] Role-aware dashboard summary API with live school, attendance, finance and academic metrics
 - [ ] Local PostgreSQL runtime verification
-- [ ] Frontend-to-backend API integration
+- [ ] Remaining Teacher, Attendance and Settings frontend-to-backend integration
 
 ## Security
 
