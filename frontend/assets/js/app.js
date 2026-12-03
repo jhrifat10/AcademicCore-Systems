@@ -193,7 +193,8 @@ async function confirmDelete(name = 'this record') {
 /* ------------------------------------------------------------------- *
  * 7. LOGIN FORM VALIDATION
  * ------------------------------------------------------------------- */
-const ACADEMICCORE_API_BASE = (window.ACADEMICCORE_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+const defaultApiBase = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://127.0.0.1:8000' : 'https://academiccore-systems-api.onrender.com';
+const ACADEMICCORE_API_BASE = (window.ACADEMICCORE_API_URL || defaultApiBase).replace(/\\/+$/, '');
 function getStoredToken(key) { return sessionStorage.getItem(key) || localStorage.getItem(key); }
 function clearAuthTokens() {
   ['academiccore_access','academiccore_refresh'].forEach((key) => {
