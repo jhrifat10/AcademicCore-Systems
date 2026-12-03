@@ -7,6 +7,7 @@ class Teacher(models.Model):
         INACTIVE = "inactive", "Inactive"
         ON_LEAVE = "on_leave", "On Leave"
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="teacher_record")
+    teacher_name = models.CharField(max_length=150, blank=True)
     employee_id = models.CharField(max_length=30, unique=True)
     designation = models.CharField(max_length=100, blank=True)
     qualification = models.CharField(max_length=200, blank=True)
@@ -21,5 +22,5 @@ class Teacher(models.Model):
         indexes = [models.Index(fields=("employment_status",), name="teacher_status_idx")]
     def __str__(self):
         if self.user:
-            return f"{self.employee_id} - {self.user.full_name or self.user.email}"
-        return self.employee_id
+            return f"{self.employee_id} - {self.teacher_name or self.user.full_name or self.user.email}"
+        return f"{self.employee_id} - {self.teacher_name}" if self.teacher_name else self.employee_id
