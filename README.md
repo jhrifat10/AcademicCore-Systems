@@ -54,9 +54,9 @@ Requirements: Python 3.11+ and PostgreSQL.
 2. Install dependencies: `pip install -r backend/requirements.txt`.
 3. Copy `.env.example` to `.env` and configure database credentials.
 4. From the repository root run: `python backend/manage.py check`.
-5. Apply database migrations: `python backend/manage.py migrate`.
-6. Create the first administrator: `python backend/manage.py createsuperuser`.
-7. Start the API: `python backend/manage.py runserver`.
+5. Apply database migrations: `python backend/manage.py migrate`.\n6. Create the shared throttling cache table: `python backend/manage.py createcachetable django_cache`.
+7. Create the first administrator: `python backend/manage.py createsuperuser`.
+8. Start the API: `python backend/manage.py runserver`.
 
 ## Authentication API
 
