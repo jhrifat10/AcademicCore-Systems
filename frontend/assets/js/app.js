@@ -241,7 +241,18 @@ async function apiRequest(path, options = {}, allowRefresh = true) {
     });
     throw new Error(messages.join(' ') || 'Request failed (' + response.status + ').');
   }
-  return response.status === 204 ? null : response.json();
+  if (response.status === 204) return null;
+  const payload = await response.json();
+  // Preserve the legacy frontend's array-based list contract while the API
+  // serves bounded, page-numbered responses to external clients.
+  if (payload && Array.isArray(payload.results)) {
+    const rows = payload.results;
+    if (!payload.next) return rows;
+    const nextUrl = new URL(payload.next, ACADEMICCORE_API_BASE);
+    const nextPage = await apiRequest(nextUrl.pathname + nextUrl.search, options, allowRefresh);
+    return rows.concat(Array.isArray(nextPage) ? nextPage : []);
+  }
+  return payload;
 }
 function initLoginForm() {
   const form = document.getElementById('loginForm');
