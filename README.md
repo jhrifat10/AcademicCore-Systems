@@ -253,7 +253,7 @@ Deployment steps:
 
 The frontend defaults to the local Django URL on `localhost`/ `127.0.0.1` and the Render API URL on deployed hosts. To use another API host, set `window.ACADEMICCORE_API_URL` before `app.js` loads.
 
-The blueprint is deployment configuration, not proof of a live deployment. Production service creation requires the repository owner's Render account and confirmation of the database plan. The free PostgreSQL tier may have provider-specific expiry/availability limits; review Render's current plan details before using it for real school data. Back up production data and use a paid managed database for critical records.
+The blueprint is deployment configuration, not proof of a live deployment. Production service creation requires the repository owner's Render account and confirmation of the database plan. Render's Free PostgreSQL databases currently expire 30 days after creation, and Free web services spin down after 15 minutes of inactivity. Render explicitly advises against using free instances for production applications. Use a paid database/service plan, backups and a tested recovery process for real school data.
 
 ## Current implementation status
 
