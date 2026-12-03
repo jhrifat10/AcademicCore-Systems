@@ -4,7 +4,8 @@ from decimal import Decimal
 from django.db.models import Sum, Count
 from django.db.models.functions import TruncMonth
 from django.shortcuts import get_object_or_404
-from django.utils import timezone\nfrom django.utils.dateparse import parse_date
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
