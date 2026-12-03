@@ -88,6 +88,10 @@ class FeeInvoiceSerializer(serializers.ModelSerializer):
 
 class FeePaymentSerializer(serializers.ModelSerializer):
     student_name = serializers.SerializerMethodField()
+    transaction_reference = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+
+    def validate_transaction_reference(self, value):
+        return (value.strip() or None) if value is not None else None
 
     def get_student_name(self, obj):
         student = obj.invoice.student
